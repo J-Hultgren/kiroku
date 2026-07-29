@@ -1028,7 +1028,7 @@ function AIScreen({onResult}){
           </>
         )}
       </div>
-      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={handleFile}/>
+      <input ref={fileRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFile}/>
       {err && <div className="error-box">{err}</div>}
       <div className="hint">Estimates are approximate — best for home-cooked or mixed meals without a barcode. Uses your own Gemini API key (set in Goals → AI Photo Setup); the key is stored only in this browser.</div>
     </div>
