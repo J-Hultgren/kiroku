@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>Kiroku — Food Log</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0A0A0B">
+<meta name="background-color" content="#0A0A0B">
+
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kiroku">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+:root{
+  --bg:#0A0A0B;
+  --surface:#19191B;
+  --surface-2:#222224;
+  --line:#3A3A3E;
+  --line-soft:#2A2A2D;
+  --ink:#FFFFFF;
+  --ink-soft:#B4B5BC;
+  --ink-faint:#8B8C93;
+  --protein:#E8734F;
+  --carbs:#E3B341;
+  --fat:#5FA779;
+  --cal:#F3F2EE;
+  --water:#4FA7C9;
+  --weight:#8C7CF0;
+  --danger:#E5584A;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  --font-display:'Archivo Black',system-ui,sans-serif;
+  --font-body:'Inter',-apple-system,BlinkMacSystemFont,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--font-body);}
+body{min-height:100vh;}
+#root{max-width:520px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;padding-bottom:82px;}
+
+/* ---- Header ---- */
+.topbar{padding:24px 18px 16px;display:flex;align-items:baseline;justify-content:space-between;}
+.brand{font-family:var(--font-display);font-size:21px;letter-spacing:0.01em;text-transform:uppercase;}
+.brand small{display:block;font-family:var(--font-body);font-size:11.5px;letter-spacing:0.16em;text-transform:uppercase;color:var(--ink-faint);font-weight:600;margin-top:4px;}
+.date-nav{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 6px;}
+.date-nav button{background:none;border:none;color:var(--ink);cursor:pointer;font-size:17px;padding:3px 7px;line-height:1;}
+.date-nav .today-label{font-family:var(--font-mono);font-weight:600;color:var(--ink);min-width:58px;text-align:center;font-size:14.5px;}
+
+/* ---- Rings summary card ---- */
+.summary-card{margin:0 18px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;display:flex;align-items:center;gap:18px;}
+.ring-wrap{position:relative;width:104px;height:104px;flex-shrink:0;}
+.ring-wrap svg{transform:rotate(-90deg);}
+.ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.ring-center .num{font-family:var(--font-mono);font-weight:800;font-size:25px;}
+.ring-center .lbl{font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-faint);margin-top:1px;}
+.macro-legend{flex:1;display:flex;flex-direction:column;gap:10px;}
+.macro-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;}
+.macro-row .name{display:flex;align-items:center;gap:7px;color:var(--ink-soft);font-weight:500;}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.macro-row .val{font-family:var(--font-mono);font-weight:700;color:var(--ink);}
+.macro-row .val .of{color:var(--ink-faint);font-weight:400;}
+.bar-track{width:100%;height:4px;background:var(--surface-2);border-radius:2px;margin-top:4px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:2px;transition:width .3s ease;}
+
+/* ---- Water card ---- */
+.water-card{margin:0 18px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;}
+.water-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.water-head .title{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.04em;}
+.water-head .title svg{width:14px;height:14px;color:var(--water);}
+.water-head .val{font-family:var(--font-mono);font-weight:700;font-size:16px;color:var(--water);}
+.water-head .val .of{color:var(--ink-faint);font-weight:400;font-size:14.5px;}
+.water-drops{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap;}
+.water-drop{width:15px;height:15px;border-radius:50% 50% 50% 0;transform:rotate(45deg);background:var(--surface-2);flex-shrink:0;transition:background .2s ease;}
+.water-drop.filled{background:var(--water);}
+.water-actions{display:flex;gap:8px;}
+.water-btn{flex:1;padding:9px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-family:var(--font-mono);font-size:14px;font-weight:700;cursor:pointer;}
+.water-btn.undo{flex:0 0 auto;padding:9px 12px;color:var(--ink-soft);background:none;border-color:var(--line);}
+
+/* ---- Meal sections ---- */
+.section-title{padding:0 18px;margin:20px 0 8px;display:flex;align-items:center;justify-content:space-between;}
+.section-title h2{font-family:var(--font-display);font-size:15px;font-weight:400;margin:0;letter-spacing:0.03em;text-transform:uppercase;color:var(--ink-soft);}
+.section-title .add-btn{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;}
+.meal-cals{font-family:var(--font-mono);font-size:13px;color:var(--ink-faint);}
+.entry-list{padding:0 18px;display:flex;flex-direction:column;gap:6px;}
+.entry{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 12px;display:flex;align-items:center;gap:10px;}
+.entry .info{flex:1;min-width:0;}
+.entry .name{font-size:15.5px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.entry .sub{font-size:13px;color:var(--ink-faint);margin-top:1px;font-family:var(--font-mono);}
+.entry .cals{font-family:var(--font-mono);font-weight:700;font-size:16px;white-space:nowrap;color:var(--ink);}
+.entry .del{background:none;border:none;color:var(--ink-faint);font-size:18px;cursor:pointer;padding:2px 4px;}
+.empty-meal{padding:16px 18px;text-align:center;color:var(--ink-faint);font-size:14px;border:1px dashed var(--line);border-radius:12px;margin:0 18px;}
+
+/* ---- Bottom nav ---- */
+.tabbar{position:fixed;bottom:0;left:0;right:0;background:rgba(10,10,11,0.92);backdrop-filter:blur(10px);border-top:1px solid var(--line);max-width:520px;margin:0 auto;display:flex;justify-content:space-around;align-items:center;padding:10px 8px calc(10px + env(safe-area-inset-bottom));z-index:50;}
+.tab-btn{background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--ink-faint);cursor:pointer;font-family:var(--font-body);font-size:11px;letter-spacing:0.04em;text-transform:uppercase;font-weight:600;padding:4px 4px;}
+.tab-btn.active{color:var(--ink);}
+.tab-btn svg{width:20px;height:20px;}
+.tab-btn.primary{background:var(--ink);color:var(--bg);border-radius:50%;width:44px;height:44px;padding:0;margin-top:-18px;box-shadow:var(--shadow);}
+.tab-btn.primary svg{width:20px;height:20px;color:var(--bg);}
+.tab-btn.primary span{display:none;}
+
+/* ---- Add-food screen ---- */
+.add-header{display:flex;align-items:center;gap:8px;padding:18px 16px 12px;}
+.pill{background:var(--surface);border:1px solid var(--line);border-radius:999px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);}
+.pill-x{width:36px;height:36px;flex-shrink:0;color:var(--ink);font-size:19px;cursor:pointer;}
+.pill-cal{flex:1;height:36px;font-size:15px;font-weight:700;color:var(--ink);gap:5px;}
+.pill-cal .of{color:var(--ink-faint);font-weight:400;}
+.pill-meal{height:36px;padding:0 14px;font-size:14px;font-weight:600;color:var(--ink);text-transform:uppercase;letter-spacing:0.04em;font-family:var(--font-body);cursor:pointer;flex-shrink:0;}
+
+.addtabs{display:flex;padding:0 16px;gap:22px;border-bottom:1px solid var(--line);margin-bottom:14px;}
+.addtab-btn{background:none;border:none;color:var(--ink-faint);font-family:var(--font-body);font-weight:600;font-size:15px;padding:0 0 12px;cursor:pointer;position:relative;display:flex;align-items:center;gap:6px;}
+.addtab-btn svg{width:15px;height:15px;}
+.addtab-btn.active{color:var(--ink);}
+.addtab-btn.active:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--ink);border-radius:2px;}
+
+/* ---- Screens (search/scan/goals) ---- */
+.screen{padding:0 18px 18px;}
+.screen h1{font-family:var(--font-display);font-size:20px;margin:4px 0 16px;text-transform:uppercase;letter-spacing:0.01em;}
+.search-input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-family:var(--font-body);font-size:16px;color:var(--ink);}
+.search-input::placeholder{color:var(--ink-faint);}
+.search-input:focus{outline:2px solid var(--ink-soft);outline-offset:1px;}
+.result-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:10px;align-items:center;margin-top:10px;cursor:pointer;}
+.result-card img{width:44px;height:44px;object-fit:cover;border-radius:8px;background:var(--surface-2);flex-shrink:0;}
+.result-card .rname{font-size:15.5px;font-weight:600;color:var(--ink);}
+.result-card .rsub{font-size:13.5px;color:var(--ink-faint);font-family:var(--font-mono);margin-top:2px;}
+.hint{color:var(--ink-faint);font-size:14.5px;margin-top:10px;line-height:1.5;}
+
+/* recent chips + picks */
+.chip-row{display:flex;gap:10px;overflow-x:auto;padding:2px 0 6px;margin-bottom:4px;-ms-overflow-style:none;scrollbar-width:none;}
+.chip-row::-webkit-scrollbar{display:none;}
+.food-chip{flex:0 0 auto;width:74px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;}
+.food-chip .glyph{width:52px;height:52px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:25px;position:relative;}
+.food-chip .glyph .plus{position:absolute;bottom:-4px;right:-4px;width:18px;height:18px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:15px;display:flex;align-items:center;justify-content:center;font-weight:700;line-height:1;}
+.food-chip .cname{font-size:12.5px;color:var(--ink-soft);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74px;}
+.picks-label{font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);font-weight:600;margin:12px 0 8px;}
+.pick-row{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line-soft);}
+.pick-row .glyph2{width:38px;height:38px;border-radius:10px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:21px;flex-shrink:0;}
+.pick-row .pinfo{flex:1;min-width:0;cursor:pointer;}
+.pick-row .pname{font-size:15.5px;font-weight:600;color:var(--ink);}
+.pick-row .pmacro{font-size:13px;color:var(--ink-faint);font-family:var(--font-mono);margin-top:2px;}
+.pick-row .padd{width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:17px;cursor:pointer;flex-shrink:0;}
+
+/* scan */
+.scan-viewport{position:relative;width:100%;aspect-ratio:3/4;background:#000;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);}
+.scan-viewport video, .scan-viewport canvas{width:100%!important;height:100%!important;object-fit:cover;position:absolute;top:0;left:0;}
+.scan-frame{position:absolute;inset:20% 12%;border:2px solid rgba(243,242,238,0.85);border-radius:12px;pointer-events:none;box-shadow:0 0 0 999px rgba(0,0,0,0.45);}
+.scan-status{margin-top:12px;text-align:center;font-family:var(--font-mono);font-size:14px;color:var(--ink-faint);}
+
+/* AI tab */
+.ai-drop{border:1.5px dashed var(--line);border-radius:var(--radius);padding:30px 18px;text-align:center;background:var(--surface);cursor:pointer;}
+.ai-drop svg{width:30px;height:30px;color:var(--ink-faint);margin-bottom:10px;}
+.ai-drop .t1{font-weight:600;font-size:15.5px;color:var(--ink);}
+.ai-drop .t2{font-size:13.5px;color:var(--ink-faint);margin-top:4px;}
+.ai-preview{width:100%;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);margin-bottom:12px;}
+.ai-preview img{width:100%;display:block;max-height:280px;object-fit:cover;}
+.spinner{width:18px;height:18px;border-radius:50%;border:2px solid var(--surface-2);border-top-color:var(--ink);animation:spin .7s linear infinite;display:inline-block;vertical-align:middle;margin-right:8px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.btn{width:100%;padding:13px;border-radius:12px;border:none;background:var(--ink);color:var(--bg);font-family:var(--font-body);font-weight:700;font-size:16px;cursor:pointer;margin-top:12px;}
+.btn.secondary{background:var(--surface);color:var(--ink);border:1px solid var(--line);}
+.btn.danger{background:var(--danger);color:#fff;}
+
+/* goals */
+.goal-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--line-soft);}
+.goal-row label{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:8px;color:var(--ink);}
+.goal-row input{width:80px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font-family:var(--font-mono);font-size:16px;text-align:right;background:var(--surface);color:var(--ink);}
+
+/* ---- Weekly overview ---- */
+.week-card{margin:0 18px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;}
+.week-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.week-head h2{font-family:var(--font-display);font-size:15px;font-weight:400;margin:0;letter-spacing:0.03em;text-transform:uppercase;color:var(--ink-soft);}
+.week-toggle{display:flex;background:var(--surface-2);border-radius:999px;padding:3px;gap:2px;}
+.week-toggle button{background:none;border:none;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;color:var(--ink-faint);cursor:pointer;font-family:var(--font-body);}
+.week-toggle button.active{background:var(--ink);color:var(--bg);}
+.week-grid{display:flex;}
+.week-rows{flex:1;display:flex;flex-direction:column;gap:12px;}
+.week-row{display:flex;align-items:center;gap:5px;}
+.week-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;}
+.week-col .track{width:9px;height:44px;border-radius:5px;background:var(--surface-2);display:flex;align-items:flex-end;overflow:hidden;position:relative;}
+.week-col .track.selected{box-shadow:0 0 0 2px var(--ink-faint);}
+.week-col .fill{width:100%;border-radius:5px;transition:height .25s ease;}
+.week-col .daylabel{font-size:11.5px;color:var(--ink-faint);font-family:var(--font-mono);margin-top:2px;}
+.week-side{width:78px;flex-shrink:0;display:flex;flex-direction:column;gap:12px;padding-left:10px;border-left:1px solid var(--line);margin-left:8px;}
+.week-side .stat{line-height:1.1;}
+.week-side .stat .n{font-family:var(--font-mono);font-weight:800;font-size:17px;}
+.week-side .stat .u{font-size:13px;color:var(--ink-faint);}
+.week-side .stat .of{display:block;font-size:12px;color:var(--ink-faint);margin-top:1px;}
+
+/* ---- Weight screen ---- */
+.wt-log-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;display:flex;align-items:center;gap:10px;}
+.wt-log-card input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-family:var(--font-mono);font-size:17px;}
+.wt-log-card button{flex-shrink:0;padding:10px 16px;border-radius:10px;border:none;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;cursor:pointer;font-family:var(--font-body);}
+.wt-stats-row{display:flex;gap:26px;margin-bottom:14px;}
+.wt-stat .label{font-size:13px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.05em;}
+.wt-stat .val{font-family:var(--font-mono);font-weight:800;font-size:27px;margin-top:2px;}
+.wt-stat .val small{font-size:15px;font-weight:600;color:var(--ink-faint);}
+.wt-chart-wrap{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 10px 6px;margin-bottom:14px;}
+.wt-range-row{display:flex;gap:6px;margin-bottom:16px;}
+.wt-range-btn{flex:1;padding:8px 4px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-faint);font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font-body);}
+.wt-range-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+.wt-legend{display:flex;gap:16px;justify-content:center;margin-bottom:18px;}
+.wt-legend .item{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--ink-soft);}
+.wt-legend .swatch{width:14px;height:2px;border-radius:2px;}
+.wt-legend .swatch.dot{width:8px;height:8px;border-radius:50%;}
+.wt-insights-label{font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);font-weight:600;margin:0 0 10px;}
+.wt-insight-row{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:8px;}
+.wt-insight-row .lbl{font-size:15px;color:var(--ink-soft);font-weight:500;}
+.wt-insight-row .delta{font-family:var(--font-mono);font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px;}
+.wt-empty{text-align:center;padding:30px 18px;color:var(--ink-faint);font-size:14.5px;}
+
+/* ---- Strategy screen ---- */
+.panel{margin:0 0 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px;}
+.panel-label{font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-faint);font-weight:600;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;}
+.badge.low{background:#3A2A12;color:#E3B341;}
+.badge.med{background:#173226;color:#5FA779;}
+.badge.high{background:#1A2A3A;color:#4FA7C9;}
+.strategy-num{font-family:var(--font-mono);font-weight:800;font-size:38px;line-height:1;}
+.strategy-num small{font-size:17px;color:var(--ink-faint);font-weight:600;}
+.strategy-sub{font-size:14px;color:var(--ink-faint);margin-top:8px;line-height:1.6;}
+.strategy-breakdown{display:flex;gap:14px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft);}
+.strategy-breakdown .b{flex:1;}
+.strategy-breakdown .b .l{font-size:12px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.04em;}
+.strategy-breakdown .b .v{font-family:var(--font-mono);font-weight:700;font-size:17px;margin-top:2px;}
+.form-grid{display:flex;flex-direction:column;gap:12px;}
+.form-two{display:flex;gap:10px;}
+.form-two .field{flex:1;}
+.link-btn{background:none;border:none;color:var(--ink-soft);font-size:14.5px;font-weight:600;text-decoration:underline;cursor:pointer;padding:0;font-family:var(--font-body);}
+.cite-note{font-size:13px;color:var(--ink-faint);line-height:1.6;margin-top:4px;}
+
+.recal-banner{background:var(--surface);border:1px solid var(--weight);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;}
+.recal-banner .txt{flex:1;font-size:14.5px;color:var(--ink);line-height:1.5;}
+.recal-banner .txt b{color:var(--weight);}
+.recal-banner button{flex-shrink:0;padding:9px 14px;border-radius:9px;border:none;background:var(--ink);color:var(--bg);font-weight:700;font-size:14.5px;cursor:pointer;font-family:var(--font-body);}
+.last-updated{font-size:13px;color:var(--ink-faint);line-height:1.6;}
+
+/* ---- Modal / bottom sheet ---- */
+.sheet-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100;display:flex;align-items:flex-end;justify-content:center;}
+.sheet{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto;border-top:1px solid var(--line);}
+.sheet-handle{width:36px;height:4px;background:var(--line);border-radius:2px;margin:0 auto 14px;}
+.sheet h3{font-family:var(--font-display);font-size:18px;margin:0 0 3px;text-transform:uppercase;letter-spacing:0.01em;}
+.sheet .brand-sub{font-size:14px;color:var(--ink-faint);margin-bottom:14px;}
+.field-row{display:flex;gap:10px;margin-bottom:10px;}
+.field{flex:1;}
+.field label{display:block;font-size:12.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--ink-faint);font-weight:600;margin-bottom:5px;}
+.field input, .field select{width:100%;padding:10px 11px;border-radius:9px;border:1px solid var(--line);font-family:var(--font-mono);font-size:16px;background:var(--surface);color:var(--ink);}
+.field select{font-family:var(--font-body);}
+.macro-preview{display:flex;gap:8px;margin:14px 0 4px;}
+.macro-chip{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;}
+.macro-chip .n{font-family:var(--font-mono);font-weight:800;font-size:17px;}
+.macro-chip .l{font-size:11.5px;text-transform:uppercase;letter-spacing:0.07em;color:var(--ink-faint);margin-top:1px;}
+.mult-row{display:flex;gap:8px;margin:4px 0 4px;}
+.mult-btn{flex:1;padding:9px 4px;border-radius:9px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-family:var(--font-mono);font-size:14.5px;font-weight:700;cursor:pointer;}
+.mult-btn.active{background:var(--ink);color:var(--bg);border-color:var(--ink);}
+
+.loading{display:flex;align-items:center;justify-content:center;padding:40px 0;color:var(--ink-faint);font-size:15px;font-family:var(--font-mono);}
+.error-box{background:#2A1917;border:1px solid #4A2620;color:#F0968A;border-radius:10px;padding:12px 14px;font-size:14.5px;margin-top:10px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const {useState,useEffect,useRef,useMemo,useCallback} = React;
+
+// ---------- storage helpers (localStorage-backed: persists on this device, no account or backend needed) ----------
+const STORAGE_PREFIX = 'kiroku:';
+async function sGet(key){
+  try{
+    const raw = localStorage.getItem(STORAGE_PREFIX+key);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ console.error('Kiroku storage read error', e); return null; }
+}
+async function sSet(key,val){
+  try{
+    localStorage.setItem(STORAGE_PREFIX+key, JSON.stringify(val));
+    return true;
+  }catch(e){ console.error('Kiroku storage write error', e); return false; }
+}
+
+function todayStr(d=new Date()){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function fmtDateLabel(dstr){
+  const today = todayStr();
+  const y = new Date(); y.setDate(y.getDate()-1);
+  const yest = todayStr(y);
+  if(dstr===today) return 'Today';
+  if(dstr===yest) return 'Yesterday';
+  const [Y,M,D]=dstr.split('-');
+  return `${M}/${D}`;
+}
+function shiftDate(dstr, delta){
+  const [Y,M,D]=dstr.split('-').map(Number);
+  const d = new Date(Y,M-1,D);
+  d.setDate(d.getDate()+delta);
+  return todayStr(d);
+}
+function daysSince(dstr){
+  const [Y,M,D]=dstr.split('-').map(Number);
+  return Math.round((new Date(todayStr()) - new Date(Y,M-1,D))/86400000);
+}
+function dayLetter(dstr){
+  const [Y,M,D]=dstr.split('-').map(Number);
+  return ['S','M','T','W','T','F','S'][new Date(Y,M-1,D).getDay()];
+}
+function computeTrend(sorted, alpha=0.15){
+  // sorted: array of {date, lbs} ascending by date. returns array with .trend added.
+  let t = null;
+  return sorted.map(pt=>{
+    t = t===null ? pt.lbs : t + alpha*(pt.lbs - t);
+    return {...pt, trend: Math.round(t*10)/10};
+  });
+}
+const uid = () => Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+const round = (n,dp=0)=> { const f=Math.pow(10,dp); return Math.round((n+Number.EPSILON)*f)/f; };
+
+const MEALS = ['Breakfast','Lunch','Dinner','Snacks'];
+const DEFAULT_GOALS = {calories:2000, protein:150, carbs:200, fat:65, water:100};
+const WATER_STEP = 8;
+
+// ---------- Strategy / adaptive TDEE helpers ----------
+const lbsToKg = (lb)=> lb/2.2046226;
+const kgToLbs = (kg)=> kg*2.2046226;
+const inToCm = (inches)=> inches*2.54;
+const ACTIVITY_MULT = {sedentary:1.2, light:1.375, moderate:1.55, active:1.725, veryActive:1.9};
+const ACTIVITY_LABELS = {sedentary:'Sedentary (little exercise)', light:'Lightly active (1-3x/wk)', moderate:'Moderately active (3-5x/wk)', active:'Active (6-7x/wk)', veryActive:'Very active (physical job/2x day)'};
+
+function mifflinBMR({sex, weightKg, heightCm, age}){
+  return sex==='male' ? (10*weightKg + 6.25*heightCm - 5*age + 5) : (10*weightKg + 6.25*heightCm - 5*age - 161);
+}
+function katchMcArdleBMR({weightKg, bodyFatPct}){
+  const leanKg = weightKg * (1 - bodyFatPct/100);
+  return 370 + 21.6*leanKg;
+}
+function formulaTDEE(profile, weightKg){
+  const bmr = (profile.bodyFatPct && profile.bodyFatPct>0)
+    ? katchMcArdleBMR({weightKg, bodyFatPct:profile.bodyFatPct})
+    : mifflinBMR({sex:profile.sex, weightKg, heightCm:profile.heightCm, age:profile.age});
+  return bmr * (ACTIVITY_MULT[profile.activityLevel]||1.375);
+}
+
+// Adaptive TDEE from actual logged intake + weight trend (nSuns-style energy balance method)
+function computeAdaptiveTDEE(weightLogSorted, dailyCalMap){
+  const trended = computeTrend(weightLogSorted);
+  if(trended.length<2) return null;
+  const loggedDates = Object.keys(dailyCalMap).filter(d=>dailyCalMap[d]>0).sort();
+  if(loggedDates.length<5) return null;
+  const spanStart = loggedDates[0], spanEnd = loggedDates[loggedDates.length-1];
+  const spanDays = (new Date(spanEnd) - new Date(spanStart))/86400000;
+  if(spanDays<5) return null;
+  const startPt = trended.find(p=>p.date>=spanStart) || trended[0];
+  const endPt = [...trended].reverse().find(p=>p.date<=spanEnd) || trended[trended.length-1];
+  const weightChangeLbs = endPt.trend - startPt.trend;
+  const avgCalories = loggedDates.reduce((s,d)=>s+dailyCalMap[d],0)/loggedDates.length;
+  const weeklyRateLbs = weightChangeLbs / (spanDays/7);
+  const tdee = avgCalories - (weeklyRateLbs*3500/7);
+  return {tdee, spanDays, loggedDaysCount:loggedDates.length, avgCalories, weeklyRateLbs};
+}
+
+function computeMacros(weightKg, calories, proteinPerKg=2.2, fatPerKgMin=0.7){
+  const proteinG = Math.round(weightKg*proteinPerKg);
+  const fatFloor = weightKg*fatPerKgMin;
+  const fatFromPct = calories*0.20/9;
+  const fatG = Math.round(Math.max(fatFloor, fatFromPct));
+  const proteinCals = proteinG*4, fatCals = fatG*9;
+  const carbsG = Math.max(0, Math.round((calories - proteinCals - fatCals)/4));
+  return {protein:proteinG, fat:fatG, carbs:carbsG};
+}
+
+// glyph guesser for recent/pick rows (no external icon set needed)
+function guessGlyph(name){
+  const n = (name||'').toLowerCase();
+  const map = [
+    [/coffee|latte|espresso|cappuccino/,'☕'],[/tea/,'🍵'],
+    [/egg/,'🥚'],[/chicken|duck|turkey/,'🍗'],[/beef|steak|burger/,'🍔'],
+    [/fish|salmon|tuna/,'🐟'],[/rice/,'🍚'],[/pasta|noodle|spaghetti/,'🍝'],
+    [/bread|toast|bagel/,'🍞'],[/apple/,'🍎'],[/banana/,'🍌'],[/orange|citrus/,'🍊'],
+    [/berry|berries/,'🫐'],[/salad|greens/,'🥗'],[/yogurt|yoghurt/,'🥣'],
+    [/cheese/,'🧀'],[/pizza/,'🍕'],[/taco|burrito/,'🌮'],[/soup|chili/,'🍲'],
+    [/cookie|cake|dessert|flan|pudding/,'🍰'],[/water/,'💧'],[/milk/,'🥛'],
+    [/nut|almond|peanut/,'🥜'],[/avocado/,'🥑'],[/tomato/,'🍅'],
+  ];
+  for(const [re,emoji] of map) if(re.test(n)) return emoji;
+  return '🍽️';
+}
+
+// ---------- Open Food Facts ----------
+async function offGetByBarcode(code){
+  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('Network error');
+  const data = await res.json();
+  if(data.status !== 1 || !data.product) return null;
+  return normalizeOFF(data.product);
+}
+async function offSearch(query){
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('Network error');
+  const data = await res.json();
+  return (data.products||[]).filter(p=>p.product_name && p.nutriments).map(normalizeOFF);
+}
+function normalizeOFF(p){
+  const n = p.nutriments || {};
+  const per100 = {
+    calories: n['energy-kcal_100g'] ?? (n['energy_100g'] ? n['energy_100g']/4.184 : 0) ?? 0,
+    protein: n['proteins_100g'] ?? 0,
+    carbs: n['carbohydrates_100g'] ?? 0,
+    fat: n['fat_100g'] ?? 0,
+  };
+  let servingGrams = null;
+  if(p.serving_quantity) servingGrams = Number(p.serving_quantity);
+  else if(p.serving_size){
+    const m = String(p.serving_size).match(/([\d.]+)\s*g/i);
+    if(m) servingGrams = Number(m[1]);
+  }
+  return {
+    barcode: p.code || '',
+    name: p.product_name || 'Unknown item',
+    brand: p.brands ? p.brands.split(',')[0].trim() : '',
+    image: p.image_front_small_url || '',
+    per100,
+    servingGrams: servingGrams || 100,
+    servingLabel: p.serving_size || null,
+  };
+}
+
+// ---------- Icons ----------
+const Icon = {
+  book: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V4.5Z"/><path d="M8 3v16"/></svg>,
+  camera: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M4 8a1 1 0 0 1 1-1h2l1.2-2h7.6L17 7h2a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8Z"/><circle cx="12" cy="13" r="3.2"/></svg>,
+  search: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>,
+  target: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/></svg>,
+  drop: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M12 3s6.5 7.2 6.5 11.7A6.5 6.5 0 0 1 5.5 14.7C5.5 10.2 12 3 12 3Z"/></svg>,
+  plus: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...p}><path d="M12 5v14M5 12h14"/></svg>,
+  sparkle: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2Z"/></svg>,
+  bolt: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>,
+  upload: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M12 16V4m0 0 4 4m-4-4-4 4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>,
+  scale: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 14a4 4 0 0 0 8 0"/><circle cx="12" cy="9" r="1" fill="currentColor" stroke="none"/></svg>,
+  chart: (p)=><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" {...p}><path d="M4 20V10M11 20V4M18 20v-6"/></svg>,
+};
+
+// ---------- Ring ----------
+function Ring({pct, size=104, stroke=9, color}){
+  const r = (size-stroke)/2, c = 2*Math.PI*r;
+  const clamped = Math.max(0, Math.min(1,pct));
+  return (
+    <svg width={size} height={size}>
+      <circle cx={size/2} cy={size/2} r={r} stroke="var(--surface-2)" strokeWidth={stroke} fill="none"/>
+      <circle cx={size/2} cy={size/2} r={r} stroke={color} strokeWidth={stroke} fill="none"
+        strokeDasharray={c} strokeDashoffset={c*(1-clamped)} strokeLinecap="round"
+        style={{transition:'stroke-dashoffset .4s ease'}}/>
+    </svg>
+  );
+}
+
+// ---------- Food confirm sheet (OFF barcode/search results) ----------
+function ConfirmSheet({food, defaultMeal, onClose, onAdd}){
+  const [grams, setGrams] = useState(food.servingGrams || 100);
+  const [meal, setMeal] = useState(defaultMeal || 'Breakfast');
+  const mult = grams / 100;
+  const calc = {
+    calories: round(food.per100.calories*mult),
+    protein: round(food.per100.protein*mult,1),
+    carbs: round(food.per100.carbs*mult,1),
+    fat: round(food.per100.fat*mult,1),
+  };
+  return (
+    <div className="sheet-backdrop" onClick={(e)=>{if(e.target===e.currentTarget) onClose();}}>
+      <div className="sheet">
+        <div className="sheet-handle"/>
+        <h3>{food.name}</h3>
+        <div className="brand-sub">{food.brand || 'Unbranded'}{food.barcode ? ' · '+food.barcode : ''}</div>
+        <div className="field-row">
+          <div className="field">
+            <label>Amount (g)</label>
+            <input type="number" value={grams} min="0" step="1" onChange={e=>setGrams(Number(e.target.value)||0)} />
+          </div>
+          <div className="field">
+            <label>Meal</label>
+            <select value={meal} onChange={e=>setMeal(e.target.value)}>
+              {MEALS.map(m=><option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="macro-preview">
+          <div className="macro-chip"><div className="n" style={{color:'var(--cal)'}}>{calc.calories}</div><div className="l">kcal</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--protein)'}}>{calc.protein}g</div><div className="l">protein</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--carbs)'}}>{calc.carbs}g</div><div className="l">carbs</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--fat)'}}>{calc.fat}g</div><div className="l">fat</div></div>
+        </div>
+        <button className="btn" onClick={()=>onAdd({
+          id:uid(), name:food.name, brand:food.brand, meal, grams,
+          barcode:food.barcode, timestamp:Date.now(), ...calc
+        }, {...food, servingGrams:grams})}>Add to {meal}</button>
+        <button className="btn secondary" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Manual / quick add sheet ----------
+function ManualSheet({defaultMeal, onClose,onAdd}){
+  const [name,setName]=useState('');
+  const [meal,setMeal]=useState(defaultMeal || 'Breakfast');
+  const [calories,setCalories]=useState('');
+  const [protein,setProtein]=useState('');
+  const [carbs,setCarbs]=useState('');
+  const [fat,setFat]=useState('');
+  const valid = name.trim().length>0 && calories!=='';
+  return (
+    <div className="sheet-backdrop" onClick={(e)=>{if(e.target===e.currentTarget) onClose();}}>
+      <div className="sheet">
+        <div className="sheet-handle"/>
+        <h3>Custom food</h3>
+        <div className="brand-sub">Enter nutrition per this portion</div>
+        <div className="field" style={{marginBottom:10}}>
+          <label>Name</label>
+          <input style={{fontFamily:'var(--font-body)'}} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Homemade chili"/>
+        </div>
+        <div className="field-row">
+          <div className="field"><label>Calories</label><input type="number" value={calories} onChange={e=>setCalories(e.target.value)}/></div>
+          <div className="field"><label>Meal</label>
+            <select value={meal} onChange={e=>setMeal(e.target.value)}>{MEALS.map(m=><option key={m}>{m}</option>)}</select>
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field"><label>Protein (g)</label><input type="number" value={protein} onChange={e=>setProtein(e.target.value)}/></div>
+          <div className="field"><label>Carbs (g)</label><input type="number" value={carbs} onChange={e=>setCarbs(e.target.value)}/></div>
+          <div className="field"><label>Fat (g)</label><input type="number" value={fat} onChange={e=>setFat(e.target.value)}/></div>
+        </div>
+        <button className="btn" disabled={!valid} style={{opacity:valid?1:0.5}} onClick={()=>{
+          if(!valid) return;
+          onAdd({id:uid(), name:name.trim(), brand:'', meal, grams:null, barcode:'', timestamp:Date.now(),
+            calories:Number(calories)||0, protein:Number(protein)||0, carbs:Number(carbs)||0, fat:Number(fat)||0});
+        }}>Add to {meal}</button>
+        <button className="btn secondary" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Weekly overview ----------
+function WeeklyOverview({days, goals, selectedDate}){
+  // days: array of 7 {date, calories, protein, carbs, fat} ascending (oldest..newest, ending at selectedDate)
+  const [mode,setMode] = useState('consumed'); // consumed | remaining
+  const rows = [
+    {key:'calories', label:'🔥', color:'var(--cal)'},
+    {key:'protein', label:'P', color:'var(--protein)'},
+    {key:'fat', label:'F', color:'var(--fat)'},
+    {key:'carbs', label:'C', color:'var(--carbs)'},
+  ];
+  const selected = days.find(d=>d.date===selectedDate) || days[days.length-1];
+  return (
+    <div className="week-card">
+      <div className="week-head">
+        <h2>Weekly Nutrition</h2>
+        <div className="week-toggle">
+          <button className={mode==='consumed'?'active':''} onClick={()=>setMode('consumed')}>Consumed</button>
+          <button className={mode==='remaining'?'active':''} onClick={()=>setMode('remaining')}>Remaining</button>
+        </div>
+      </div>
+      <div className="week-grid">
+        <div className="week-rows">
+          {rows.map(r=>(
+            <div className="week-row" key={r.key}>
+              {days.map(d=>{
+                const goal = goals[r.key]||1;
+                const consumed = d[r.key]||0;
+                const pct = mode==='consumed' ? consumed/goal : Math.max(0,(goal-consumed)/goal);
+                const clamped = Math.max(0.03, Math.min(1,pct));
+                const isSel = d.date===selectedDate;
+                return (
+                  <div className="week-col" key={d.date+r.key}>
+                    <div className={"track"+(isSel?' selected':'')}>
+                      <div className="fill" style={{height:(clamped*100)+'%', background:r.color}}/>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          <div className="week-row" style={{marginTop:2}}>
+            {days.map(d=>(
+              <div className="week-col" key={d.date+'lbl'}>
+                <div className="daylabel" style={{fontWeight:d.date===selectedDate?700:400,color:d.date===selectedDate?'var(--ink)':'var(--ink-faint)'}}>{dayLetter(d.date)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="week-side">
+          {rows.map(r=>{
+            const goal = goals[r.key]||1;
+            const val = selected ? (selected[r.key]||0) : 0;
+            return (
+              <div className="stat" key={r.key}>
+                <span className="n">{round(val)}</span><span className="u">{' '}{r.label}</span>
+                <span className="of">of {goal}{r.key==='calories'?'':'g'}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+function AIConfirmSheet({result, defaultMeal, onClose, onAdd}){
+  const [mult,setMult] = useState(1);
+  const [meal,setMeal] = useState(defaultMeal || 'Breakfast');
+  const calc = {
+    calories: round(result.calories*mult),
+    protein: round(result.protein*mult,1),
+    carbs: round(result.carbs*mult,1),
+    fat: round(result.fat*mult,1),
+  };
+  return (
+    <div className="sheet-backdrop" onClick={(e)=>{if(e.target===e.currentTarget) onClose();}}>
+      <div className="sheet">
+        <div className="sheet-handle"/>
+        <h3>{result.name}</h3>
+        <div className="brand-sub">{result.servingDescription || 'AI estimate'} · not a substitute for a barcode when precision matters</div>
+        <div className="field" style={{marginBottom:4}}>
+          <label>Meal</label>
+          <select value={meal} onChange={e=>setMeal(e.target.value)}>{MEALS.map(m=><option key={m}>{m}</option>)}</select>
+        </div>
+        <label style={{display:'block',fontSize:'12.5px',textTransform:'uppercase',letterSpacing:'0.08em',color:'var(--ink-faint)',fontWeight:600,margin:'10px 0 6px'}}>How much did you eat?</label>
+        <div className="mult-row">
+          {[0.5,0.75,1,1.5,2].map(m=>(
+            <button key={m} className={"mult-btn"+(mult===m?' active':'')} onClick={()=>setMult(m)}>{m}x</button>
+          ))}
+        </div>
+        <div className="macro-preview">
+          <div className="macro-chip"><div className="n" style={{color:'var(--cal)'}}>{calc.calories}</div><div className="l">kcal</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--protein)'}}>{calc.protein}g</div><div className="l">protein</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--carbs)'}}>{calc.carbs}g</div><div className="l">carbs</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--fat)'}}>{calc.fat}g</div><div className="l">fat</div></div>
+        </div>
+        <button className="btn" onClick={()=>onAdd({
+          id:uid(), name:result.name, brand:'AI estimate', meal, grams:null,
+          barcode:'', timestamp:Date.now(), ...calc
+        })}>Add to {meal}</button>
+        <button className="btn secondary" onClick={onClose}>Cancel</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Diary screen ----------
+function Diary({date, setDate, entries, goals, onDelete, openAddFor, waterOz, onAddWater, onUndoWater, weekDays}){
+  const totals = useMemo(()=>{
+    const t = {calories:0,protein:0,carbs:0,fat:0};
+    entries.forEach(e=>{t.calories+=e.calories;t.protein+=e.protein;t.carbs+=e.carbs;t.fat+=e.fat;});
+    return t;
+  },[entries]);
+
+  const calPct = goals.calories ? totals.calories/goals.calories : 0;
+  const waterGoal = goals.water || 100;
+  const dropCount = Math.max(Math.ceil(waterGoal/WATER_STEP), Math.ceil(waterOz/WATER_STEP));
+  const filledDrops = Math.round(waterOz/WATER_STEP);
+
+  return (
+    <div>
+      <div className="topbar">
+        <div className="brand">Kiroku<small>food & macro log</small></div>
+        <div className="date-nav">
+          <button onClick={()=>setDate(shiftDate(date,-1))}>‹</button>
+          <span className="today-label">{fmtDateLabel(date)}</span>
+          <button onClick={()=>setDate(shiftDate(date,1))}>›</button>
+        </div>
+      </div>
+
+      {weekDays && weekDays.length>0 && (
+        <WeeklyOverview days={weekDays} goals={goals} selectedDate={date}/>
+      )}
+
+      <div className="summary-card">
+        <div className="ring-wrap">
+          <Ring pct={calPct} color="var(--cal)"/>
+          <div className="ring-center">
+            <div className="num">{round(totals.calories)}</div>
+            <div className="lbl">of {goals.calories}</div>
+          </div>
+        </div>
+        <div className="macro-legend">
+          {[
+            {key:'protein',color:'var(--protein)',label:'Protein'},
+            {key:'carbs',color:'var(--carbs)',label:'Carbs'},
+            {key:'fat',color:'var(--fat)',label:'Fat'},
+          ].map(m=>{
+            const val = totals[m.key], goal = goals[m.key]||1;
+            const pct = Math.min(1, val/goal);
+            return (
+              <div key={m.key}>
+                <div className="macro-row">
+                  <span className="name"><span className="dot" style={{background:m.color}}/>{m.label}</span>
+                  <span className="val">{round(val,1)}g <span className="of">/ {goal}g</span></span>
+                </div>
+                <div className="bar-track"><div className="bar-fill" style={{width:(pct*100)+'%', background:m.color}}/></div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="water-card">
+        <div className="water-head">
+          <span className="title"><Icon.drop/>Water</span>
+          <span className="val">{waterOz} <span className="of">/ {waterGoal} oz</span></span>
+        </div>
+        <div className="water-drops">
+          {Array.from({length:dropCount}).map((_,i)=>(
+            <span key={i} className={"water-drop"+(i<filledDrops?' filled':'')}/>
+          ))}
+        </div>
+        <div className="water-actions">
+          <button className="water-btn" onClick={()=>onAddWater(8)}>+8 oz</button>
+          <button className="water-btn" onClick={()=>onAddWater(16)}>+16 oz</button>
+          <button className="water-btn" onClick={()=>onAddWater(24)}>+24 oz</button>
+          {waterOz>0 && <button className="water-btn undo" onClick={onUndoWater}>Undo</button>}
+        </div>
+      </div>
+
+      {MEALS.map(meal=>{
+        const items = entries.filter(e=>e.meal===meal);
+        const mealCals = round(items.reduce((s,e)=>s+e.calories,0));
+        return (
+          <div key={meal}>
+            <div className="section-title">
+              <h2>{meal}</h2>
+              <div style={{display:'flex',alignItems:'center',gap:10}}>
+                {items.length>0 && <span className="meal-cals">{mealCals} kcal</span>}
+                <button className="add-btn" onClick={()=>openAddFor(meal)}>+</button>
+              </div>
+            </div>
+            {items.length===0 ? (
+              <div className="empty-meal">No items logged</div>
+            ) : (
+              <div className="entry-list">
+                {items.map(e=>(
+                  <div className="entry" key={e.id}>
+                    <div className="info">
+                      <div className="name">{e.name}</div>
+                      <div className="sub">
+                        {e.grams ? `${e.grams}g · ` : ''}P{round(e.protein,1)} C{round(e.carbs,1)} F{round(e.fat,1)}
+                      </div>
+                    </div>
+                    <div className="cals">{round(e.calories)}</div>
+                    <button className="del" onClick={()=>onDelete(e.id)}>×</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <div style={{height:20}}/>
+    </div>
+  );
+}
+
+// ---------- Search screen (with recents + picks) ----------
+function SearchScreen({onPick, recents}){
+  const [q,setQ]=useState('');
+  const [results,setResults]=useState([]);
+  const [loading,setLoading]=useState(false);
+  const [err,setErr]=useState('');
+  const timerRef = useRef(null);
+
+  useEffect(()=>{
+    if(timerRef.current) clearTimeout(timerRef.current);
+    if(q.trim().length<2){ setResults([]); return; }
+    setLoading(true); setErr('');
+    timerRef.current = setTimeout(async ()=>{
+      try{
+        const r = await offSearch(q.trim());
+        setResults(r);
+      }catch(e){ setErr('Search failed — check connection.'); }
+      finally{ setLoading(false); }
+    }, 450);
+    return ()=>clearTimeout(timerRef.current);
+  },[q]);
+
+  const showRecents = q.trim().length<2;
+
+  return (
+    <div className="screen" style={{paddingTop:2}}>
+      <input className="search-input" placeholder="Search foods…" value={q} onChange={e=>setQ(e.target.value)} autoFocus/>
+
+      {showRecents && recents.length>0 && (
+        <>
+          <div className="chip-row" style={{marginTop:14}}>
+            {recents.slice(0,8).map((f,i)=>(
+              <div className="food-chip" key={f.key+i} onClick={()=>onPick(f)}>
+                <div className="glyph">{guessGlyph(f.name)}<span className="plus">+</span></div>
+                <div className="cname">{f.name}</div>
+              </div>
+            ))}
+          </div>
+          <div className="picks-label">Recent</div>
+          {recents.slice(0,6).map((f,i)=>{
+            const mult = (f.servingGrams||100)/100;
+            const cal = round(f.per100.calories*mult), p=round(f.per100.protein*mult,1), c=round(f.per100.carbs*mult,1), fa=round(f.per100.fat*mult,1);
+            return (
+              <div className="pick-row" key={'p'+f.key+i}>
+                <div className="glyph2">{guessGlyph(f.name)}</div>
+                <div className="pinfo" onClick={()=>onPick(f)}>
+                  <div className="pname">{f.name}</div>
+                  <div className="pmacro">{cal} Cal · {p}P · {fa}F · {c}C · {f.servingGrams||100}g</div>
+                </div>
+                <button className="padd" onClick={()=>onPick(f, true)}>+</button>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {loading && <div className="loading">Searching Open Food Facts…</div>}
+      {err && <div className="error-box">{err}</div>}
+      {!loading && q.trim().length>=2 && results.length===0 && !err && (
+        <div className="hint">No matches found. Try a simpler search term, or add it as a custom food.</div>
+      )}
+      {results.map((f,i)=>(
+        <div className="result-card" key={f.barcode+i} onClick={()=>onPick(f)}>
+          {f.image ? <img src={f.image}/> : <div style={{width:44,height:44,borderRadius:8,background:'var(--surface-2)'}}/>}
+          <div>
+            <div className="rname">{f.name}</div>
+            <div className="rsub">{f.brand || 'Unbranded'} · {round(f.per100.calories)} kcal/100g</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------- Scan screen ----------
+function ScanScreen({onPick}){
+  const viewportRef = useRef(null);
+  const [status,setStatus] = useState('init');
+  const [errMsg,setErrMsg] = useState('');
+  const lastCodeRef = useRef(null);
+  const lockRef = useRef(false);
+
+  useEffect(()=>{
+    if(typeof Quagga === 'undefined'){
+      setStatus('error'); setErrMsg('Barcode scanner library failed to load.');
+      return;
+    }
+    let cancelled = false;
+    Quagga.init({
+      inputStream:{ type:'LiveStream', target: viewportRef.current,
+        constraints:{ facingMode:'environment', width:{ideal:720}, height:{ideal:960} } },
+      decoder:{ readers:['ean_reader','ean_8_reader','upc_reader','upc_e_reader'] },
+      locate:true, numOfWorkers: 2, frequency: 8,
+    }, (err)=>{
+      if(cancelled) return;
+      if(err){ setStatus('error'); setErrMsg('Camera access denied or unavailable.'); return; }
+      Quagga.start();
+      setStatus('scanning');
+    });
+
+    const onDetected = async (data)=>{
+      const code = data.codeResult && data.codeResult.code;
+      if(!code || lockRef.current) return;
+      if(lastCodeRef.current===code) return;
+      lastCodeRef.current = code;
+      lockRef.current = true;
+      setStatus('found');
+      try{
+        const food = await offGetByBarcode(code);
+        if(food){ Quagga.stop(); onPick(food); }
+        else { setErrMsg(`No product found for barcode ${code}. Try search instead.`); setStatus('error'); }
+      }catch(e){ setErrMsg('Lookup failed — check connection.'); setStatus('error'); }
+      setTimeout(()=>{lockRef.current=false;},1200);
+    };
+    Quagga.onDetected(onDetected);
+    return ()=>{ cancelled = true; try{ Quagga.offDetected(onDetected); Quagga.stop(); }catch(e){} };
+  },[]);
+
+  return (
+    <div className="screen" style={{paddingTop:2}}>
+      <div className="scan-viewport" ref={viewportRef}>
+        {status!=='error' && <div className="scan-frame"/>}
+      </div>
+      <div className="scan-status">
+        {status==='init' && 'Requesting camera…'}
+        {status==='scanning' && 'Point camera at a barcode'}
+        {status==='found' && 'Barcode found — looking up product…'}
+        {status==='error' && (errMsg || 'Something went wrong.')}
+      </div>
+      {status==='error' && <div className="hint">You can still add foods via Search, AI photo, or Quick Add.</div>}
+    </div>
+  );
+}
+
+// ---------- AI photo screen ----------
+async function fileToBase64(file){
+  return new Promise((res,rej)=>{
+    const img = new Image();
+    const reader = new FileReader();
+    reader.onload = ()=>{ img.onload = ()=>{
+        const maxDim = 900;
+        let {width,height} = img;
+        if(width>height && width>maxDim){ height = height*(maxDim/width); width=maxDim; }
+        else if(height>maxDim){ width = width*(maxDim/height); height=maxDim; }
+        const canvas = document.createElement('canvas');
+        canvas.width=width; canvas.height=height;
+        canvas.getContext('2d').drawImage(img,0,0,width,height);
+        const dataUrl = canvas.toDataURL('image/jpeg',0.85);
+        res({dataUrl, base64: dataUrl.split(',')[1]});
+      };
+      img.src = reader.result;
+    };
+    reader.onerror = rej;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function analyzeFoodPhoto(base64){
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      model:'claude-sonnet-4-6',
+      max_tokens:1000,
+      messages:[{
+        role:'user',
+        content:[
+          {type:'image', source:{type:'base64', media_type:'image/jpeg', data:base64}},
+          {type:'text', text:'Identify the food/meal in this photo and estimate its nutrition for the portion shown. Respond with ONLY raw JSON, no markdown fences, no preamble, in exactly this shape: {"name":"string","servingDescription":"short string describing the estimated portion, e.g. 1 bowl (~350g)","calories":number,"protein":number,"carbs":number,"fat":number}. All macro numbers are grams for the whole portion shown. Give your best single estimate even if uncertain.'}
+        ]
+      }]
+    })
+  });
+  const data = await response.json();
+  const textBlock = (data.content||[]).find(b=>b.type==='text');
+  if(!textBlock) throw new Error('No response');
+  const clean = textBlock.text.replace(/```json|```/g,'').trim();
+  return JSON.parse(clean);
+}
+
+function AIScreen({onResult}){
+  const fileRef = useRef(null);
+  const [preview,setPreview] = useState(null);
+  const [status,setStatus] = useState('idle'); // idle | analyzing | error
+  const [err,setErr] = useState('');
+
+  const handleFile = async (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    setStatus('analyzing'); setErr('');
+    try{
+      const {dataUrl, base64} = await fileToBase64(file);
+      setPreview(dataUrl);
+      const result = await analyzeFoodPhoto(base64);
+      setStatus('idle');
+      onResult(result);
+    }catch(e){
+      setStatus('error'); setErr('Could not analyze that photo — try again or add it manually.');
+    }
+  };
+
+  return (
+    <div className="screen" style={{paddingTop:2}}>
+      {preview && <div className="ai-preview"><img src={preview}/></div>}
+      <div className="ai-drop" onClick={()=>fileRef.current && fileRef.current.click()}>
+        {status==='analyzing' ? (
+          <div className="t1"><span className="spinner"/>Analyzing photo…</div>
+        ) : (
+          <>
+            <Icon.sparkle style={{margin:'0 auto 10px',display:'block'}}/>
+            <div className="t1">Snap or upload a food photo</div>
+            <div className="t2">AI estimates calories & macros from the image</div>
+          </>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={handleFile}/>
+      {err && <div className="error-box">{err}</div>}
+      <div className="hint">Estimates are approximate — best for home-cooked or mixed meals without a barcode. This feature calls Anthropic's API and only works while this app is open inside a Claude artifact.</div>
+    </div>
+  );
+}
+
+// ---------- Quick Add (inline, no food lookup) ----------
+function QuickAddInline({defaultMeal, onAdd}){
+  const [name,setName]=useState('');
+  const [meal,setMeal]=useState(defaultMeal || 'Breakfast');
+  const [calories,setCalories]=useState('');
+  const [protein,setProtein]=useState('');
+  const [carbs,setCarbs]=useState('');
+  const [fat,setFat]=useState('');
+  const valid = calories!=='';
+  return (
+    <div className="screen" style={{paddingTop:2}}>
+      <div className="field" style={{marginBottom:10}}>
+        <label>Description (optional)</label>
+        <input style={{fontFamily:'var(--font-body)'}} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Quick add"/>
+      </div>
+      <div className="field-row">
+        <div className="field"><label>Calories</label><input type="number" value={calories} onChange={e=>setCalories(e.target.value)}/></div>
+        <div className="field"><label>Meal</label>
+          <select value={meal} onChange={e=>setMeal(e.target.value)}>{MEALS.map(m=><option key={m}>{m}</option>)}</select>
+        </div>
+      </div>
+      <div className="field-row">
+        <div className="field"><label>Protein (g)</label><input type="number" value={protein} onChange={e=>setProtein(e.target.value)}/></div>
+        <div className="field"><label>Carbs (g)</label><input type="number" value={carbs} onChange={e=>setCarbs(e.target.value)}/></div>
+        <div className="field"><label>Fat (g)</label><input type="number" value={fat} onChange={e=>setFat(e.target.value)}/></div>
+      </div>
+      <button className="btn" disabled={!valid} style={{opacity:valid?1:0.5}} onClick={()=>{
+        if(!valid) return;
+        onAdd({id:uid(), name: name.trim()||'Quick add', brand:'', meal, grams:null, barcode:'', timestamp:Date.now(),
+          calories:Number(calories)||0, protein:Number(protein)||0, carbs:Number(carbs)||0, fat:Number(fat)||0});
+      }}><Icon.bolt style={{width:14,height:14,verticalAlign:-2,marginRight:6}}/>Log it</button>
+      <div className="hint">Fastest path when you already know the numbers — no food record is saved for later reuse.</div>
+    </div>
+  );
+}
+
+// ---------- Unified Add Food screen ----------
+function AddFoodScreen({onClose, defaultMeal, recents, todayTotals, goals, onPickFood, onAIResult}){
+  const [subtab,setSubtab] = useState('scan');
+  return (
+    <div>
+      <div className="add-header">
+        <button className="pill pill-x" onClick={onClose}>×</button>
+        <div className="pill pill-cal">{todayTotals.calories} <span className="of">&nbsp;/ {goals.calories} kcal today</span></div>
+      </div>
+      <div className="addtabs">
+        <button className={"addtab-btn"+(subtab==='scan'?' active':'')} onClick={()=>setSubtab('scan')}><Icon.camera style={{width:14,height:14}}/>Scan</button>
+        <button className={"addtab-btn"+(subtab==='search'?' active':'')} onClick={()=>setSubtab('search')}><Icon.search style={{width:14,height:14}}/>Search</button>
+        <button className={"addtab-btn"+(subtab==='ai'?' active':'')} onClick={()=>setSubtab('ai')}><Icon.sparkle style={{width:14,height:14}}/>AI</button>
+        <button className={"addtab-btn"+(subtab==='quick'?' active':'')} onClick={()=>setSubtab('quick')}><Icon.bolt style={{width:14,height:14}}/>Quick Add</button>
+      </div>
+      {subtab==='scan' && <ScanScreen onPick={onPickFood}/>}
+      {subtab==='search' && <SearchScreen onPick={onPickFood} recents={recents}/>}
+      {subtab==='ai' && <AIScreen onResult={onAIResult}/>}
+      {subtab==='quick' && <QuickAddInline defaultMeal={defaultMeal} onAdd={(entry)=>onPickFood(null, false, entry)}/>}
+    </div>
+  );
+}
+
+// ---------- Goals screen ----------
+function GoalsScreen({goals, setGoals}){
+  const [local,setLocal]=useState(goals);
+  const fileRef = useRef(null);
+  const [msg,setMsg] = useState('');
+  useEffect(()=>setLocal(goals),[goals]);
+  const save = (key,val)=>{ const next = {...local,[key]:val}; setLocal(next); setGoals(next); };
+
+  const exportBackup = ()=>{
+    const dump = {};
+    for(let i=0;i<localStorage.length;i++){
+      const k = localStorage.key(i);
+      if(k && k.startsWith(STORAGE_PREFIX)) dump[k.slice(STORAGE_PREFIX.length)] = JSON.parse(localStorage.getItem(k));
+    }
+    const blob = new Blob([JSON.stringify(dump,null,2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `kiroku-backup-${todayStr()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+    setMsg('Backup downloaded.');
+    setTimeout(()=>setMsg(''),3000);
+  };
+
+  const importBackup = (e)=>{
+    const file = e.target.files && e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        const data = JSON.parse(reader.result);
+        Object.keys(data).forEach(k=> localStorage.setItem(STORAGE_PREFIX+k, JSON.stringify(data[k])));
+        setMsg('Backup restored — reloading…');
+        setTimeout(()=>window.location.reload(), 900);
+      }catch(err){ setMsg('Could not read that file — is it a Kiroku backup?'); setTimeout(()=>setMsg(''),3000); }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <div className="screen" style={{paddingTop:20}}>
+      <h1>Daily targets</h1>
+      <div className="goal-row"><label><span className="dot" style={{background:'var(--cal)'}}/>Calories</label>
+        <input type="number" value={local.calories} onChange={e=>save('calories', Number(e.target.value)||0)}/></div>
+      <div className="goal-row"><label><span className="dot" style={{background:'var(--protein)'}}/>Protein (g)</label>
+        <input type="number" value={local.protein} onChange={e=>save('protein', Number(e.target.value)||0)}/></div>
+      <div className="goal-row"><label><span className="dot" style={{background:'var(--carbs)'}}/>Carbs (g)</label>
+        <input type="number" value={local.carbs} onChange={e=>save('carbs', Number(e.target.value)||0)}/></div>
+      <div className="goal-row"><label><span className="dot" style={{background:'var(--fat)'}}/>Fat (g)</label>
+        <input type="number" value={local.fat} onChange={e=>save('fat', Number(e.target.value)||0)}/></div>
+      <div className="goal-row" style={{borderBottom:'none'}}><label><span className="dot" style={{background:'var(--water)'}}/>Water (oz)</label>
+        <input type="number" value={local.water||0} onChange={e=>save('water', Number(e.target.value)||0)}/></div>
+      <div className="hint">Targets save automatically and apply to every day's ring on the diary tab.</div>
+
+      <div className="panel" style={{marginTop:24}}>
+        <div className="panel-label">Data & backup</div>
+        <div className="strategy-sub" style={{marginTop:0,marginBottom:14}}>
+          All your logs live in this browser on this device. Download a backup occasionally — especially before switching phones, clearing browser data, or reinstalling.
+        </div>
+        <button className="btn secondary" onClick={exportBackup}>Download backup</button>
+        <button className="btn secondary" onClick={()=>fileRef.current && fileRef.current.click()}>Restore from backup</button>
+        <input ref={fileRef} type="file" accept="application/json" style={{display:'none'}} onChange={importBackup}/>
+        {msg && <div className="cite-note" style={{marginTop:10}}>{msg}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Weight chart (hand-drawn SVG, no external chart lib needed) ----------
+function WeightChart({points}){
+  const w=300, h=150, padL=30, padR=8, padT=12, padB=20;
+  const innerW = w-padL-padR, innerH = h-padT-padB;
+  const allVals = points.flatMap(p=>[p.lbs,p.trend]);
+  const rawMin = Math.min(...allVals), rawMax = Math.max(...allVals);
+  const pad = Math.max(1,(rawMax-rawMin)*0.2 || 2);
+  const yMin = rawMin-pad, yMax = rawMax+pad;
+  const xFor = (i)=> padL + (points.length<=1?innerW/2:(i/(points.length-1))*innerW);
+  const yFor = (v)=> padT + innerH - ((v-yMin)/((yMax-yMin)||1))*innerH;
+  const rawPath = points.map((p,i)=>`${i===0?'M':'L'}${xFor(i).toFixed(1)},${yFor(p.lbs).toFixed(1)}`).join(' ');
+  const trendPath = points.map((p,i)=>`${i===0?'M':'L'}${xFor(i).toFixed(1)},${yFor(p.trend).toFixed(1)}`).join(' ');
+  const gridVals = [yMax, (yMin+yMax)/2, yMin];
+  const showEvery = Math.max(1, Math.ceil(points.length/6));
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" height="150" style={{overflow:'visible',display:'block'}}>
+      {gridVals.map((g,i)=>(
+        <g key={i}>
+          <line x1={padL} x2={w-padR} y1={yFor(g)} y2={yFor(g)} stroke="var(--line)" strokeWidth="1"/>
+          <text x={w-padR} y={yFor(g)-3} textAnchor="end" fontSize="10" fill="var(--ink-faint)" fontFamily="var(--font-mono)">{round(g,1)}</text>
+        </g>
+      ))}
+      <path d={rawPath} fill="none" stroke="var(--ink-faint)" strokeWidth="1.3"/>
+      {points.map((p,i)=>(<circle key={'d'+i} cx={xFor(i)} cy={yFor(p.lbs)} r="1.8" fill="var(--ink-faint)"/>))}
+      <path d={trendPath} fill="none" stroke="var(--weight)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+      {points.map((p,i)=> (i%showEvery===0 || i===points.length-1) ? (
+        <text key={'x'+i} x={xFor(i)} y={h-4} textAnchor="middle" fontSize="10" fill="var(--ink-faint)" fontFamily="var(--font-mono)">
+          {points.length<=8 ? dayLetter(p.date) : p.date.slice(5).replace('-','/')}
+        </text>
+      ) : null)}
+    </svg>
+  );
+}
+
+// ---------- Weight screen ----------
+function WeightScreen({weightLog, onLogWeight}){
+  const [range,setRange] = useState('1W');
+  const [inputVal,setInputVal] = useState('');
+  const today = todayStr();
+
+  useEffect(()=>{
+    const existing = weightLog.find(w=>w.date===today);
+    setInputVal(existing ? String(existing.lbs) : '');
+  },[weightLog]);
+
+  const sorted = useMemo(()=>[...weightLog].sort((a,b)=> a.date<b.date?-1:(a.date>b.date?1:0)), [weightLog]);
+  const trended = useMemo(()=>computeTrend(sorted), [sorted]);
+
+  const RANGE_DAYS = {'1W':7,'1M':30,'3M':90,'6M':182,'1Y':365,'All':null};
+  const days = RANGE_DAYS[range];
+  const cutoff = days ? shiftDate(today,-(days-1)) : null;
+  const filtered = trended.filter(p=> !cutoff || p.date>=cutoff);
+
+  const avg = filtered.length ? round(filtered.reduce((s,p)=>s+p.lbs,0)/filtered.length,1) : null;
+  const diff = filtered.length>=2 ? round(filtered[filtered.length-1].trend - filtered[0].trend,1) : null;
+
+  const lastPt = trended.length ? trended[trended.length-1] : null;
+  const findPast = (daysBack)=>{
+    if(!lastPt) return null;
+    const targetDate = shiftDate(lastPt.date,-daysBack);
+    let best=null;
+    for(const p of trended){ if(p.date<=targetDate) best=p; }
+    return best;
+  };
+  const change3 = (()=>{ const p=findPast(3); return p ? round(lastPt.trend-p.trend,1) : null; })();
+  const change7 = (()=>{ const p=findPast(7); return p ? round(lastPt.trend-p.trend,1) : null; })();
+
+  const submit = ()=>{
+    const v = parseFloat(inputVal);
+    if(!v || v<=0) return;
+    onLogWeight(today, v);
+  };
+
+  return (
+    <div className="screen" style={{paddingTop:20}}>
+      <h1>Weight</h1>
+      <div className="wt-log-card">
+        <input type="number" step="0.1" inputMode="decimal" placeholder="Log today's weight (lbs)" value={inputVal} onChange={e=>setInputVal(e.target.value)}/>
+        <button onClick={submit}>Save</button>
+      </div>
+
+      {filtered.length===0 ? (
+        <div className="wt-empty">No weigh-ins yet — log your first one above to start the trend line.</div>
+      ) : (
+        <>
+          <div className="wt-stats-row">
+            <div className="wt-stat"><div className="label">Average</div><div className="val">{avg}<small> lbs</small></div></div>
+            {diff!==null && (
+              <div className="wt-stat"><div className="label">Difference</div>
+                <div className="val" style={{color: diff<0?'var(--fat)':diff>0?'var(--protein)':'var(--ink)'}}>{diff>0?'+':''}{diff}<small> lbs</small></div>
+              </div>
+            )}
+          </div>
+          <div className="wt-chart-wrap"><WeightChart points={filtered}/></div>
+        </>
+      )}
+
+      <div className="wt-range-row">
+        {['1W','1M','3M','6M','1Y','All'].map(r=>(
+          <button key={r} className={"wt-range-btn"+(range===r?' active':'')} onClick={()=>setRange(r)}>{r}</button>
+        ))}
+      </div>
+
+      {filtered.length>0 && (
+        <>
+          <div className="wt-legend">
+            <span className="item"><span className="swatch" style={{background:'var(--ink-faint)'}}/>Scale Weight</span>
+            <span className="item"><span className="swatch dot" style={{background:'var(--weight)'}}/>Trend Weight</span>
+          </div>
+          <div className="wt-insights-label">Weight Changes</div>
+          <div className="wt-insight-row">
+            <span className="lbl">3-day</span>
+            <span className="delta">{change3===null ? '—' : (change3>0?'+':'')+change3+' lbs'}</span>
+          </div>
+          <div className="wt-insight-row">
+            <span className="lbl">7-day</span>
+            <span className="delta">{change7===null ? '—' : (change7>0?'+':'')+change7+' lbs'}</span>
+          </div>
+        </>
+      )}
+      <div className="hint">Trend weight smooths day-to-day fluctuation (water, sodium, digestion) with a rolling average, so it moves more slowly than the scale.</div>
+    </div>
+  );
+}
+
+// ---------- Strategy screen ----------
+function StrategyProfileForm({profile, onSave}){
+  const [f,setF] = useState({
+    sex: profile?.sex || 'female',
+    age: profile?.age || '',
+    heightFt: profile?.heightFt || '',
+    heightIn: profile?.heightIn ?? '',
+    activityLevel: profile?.activityLevel || 'light',
+    bodyFatPct: profile?.bodyFatPct || '',
+  });
+  const valid = f.age && f.heightFt;
+  return (
+    <div className="panel">
+      <div className="panel-label">Your profile</div>
+      <div className="form-grid">
+        <div className="form-two">
+          <div className="field"><label>Sex</label>
+            <select value={f.sex} onChange={e=>setF({...f,sex:e.target.value})}>
+              <option value="female">Female</option><option value="male">Male</option>
+            </select>
+          </div>
+          <div className="field"><label>Age</label>
+            <input type="number" value={f.age} onChange={e=>setF({...f,age:e.target.value})}/>
+          </div>
+        </div>
+        <div className="form-two">
+          <div className="field"><label>Height (ft)</label>
+            <input type="number" value={f.heightFt} onChange={e=>setF({...f,heightFt:e.target.value})}/>
+          </div>
+          <div className="field"><label>Height (in)</label>
+            <input type="number" value={f.heightIn} onChange={e=>setF({...f,heightIn:e.target.value})}/>
+          </div>
+        </div>
+        <div className="field"><label>Activity level</label>
+          <select value={f.activityLevel} onChange={e=>setF({...f,activityLevel:e.target.value})}>
+            {Object.keys(ACTIVITY_LABELS).map(k=><option key={k} value={k}>{ACTIVITY_LABELS[k]}</option>)}
+          </select>
+        </div>
+        <div className="field"><label>Body fat % (optional, improves accuracy)</label>
+          <input type="number" placeholder="Leave blank if unknown" value={f.bodyFatPct} onChange={e=>setF({...f,bodyFatPct:e.target.value})}/>
+        </div>
+      </div>
+      <button className="btn" disabled={!valid} style={{opacity:valid?1:0.5}} onClick={()=>{
+        if(!valid) return;
+        onSave({
+          sex:f.sex, age:Number(f.age), activityLevel:f.activityLevel,
+          heightFt:Number(f.heightFt), heightIn:Number(f.heightIn||0),
+          heightCm: inToCm(Number(f.heightFt)*12 + Number(f.heightIn||0)),
+          bodyFatPct: f.bodyFatPct ? Number(f.bodyFatPct) : null,
+        });
+      }}>Save profile</button>
+    </div>
+  );
+}
+
+function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, checkIn, onCheckIn}){
+  const [editing,setEditing] = useState(!profile);
+  const [goalType,setGoalType] = useState('lose');
+  const [ratePct,setRatePct] = useState(0.5);
+  const [justConfirmed,setJustConfirmed] = useState(false);
+
+  const sortedWeights = useMemo(()=>[...weightLog].sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:0)), [weightLog]);
+  const trended = useMemo(()=>computeTrend(sortedWeights), [sortedWeights]);
+  const currentWeightLbs = trended.length ? trended[trended.length-1].trend : (sortedWeights.length ? sortedWeights[sortedWeights.length-1].lbs : null);
+
+  if(editing || !profile){
+    return (
+      <div className="screen" style={{paddingTop:20}}>
+        <h1>Strategy</h1>
+        {!currentWeightLbs && <div className="hint" style={{marginBottom:14}}>Log at least one weigh-in on the Weight tab first — current weight anchors every estimate here.</div>}
+        <StrategyProfileForm profile={profile} onSave={(p)=>{ onSaveProfile(p); setEditing(false); }}/>
+      </div>
+    );
+  }
+
+  if(!currentWeightLbs){
+    return (
+      <div className="screen" style={{paddingTop:20}}>
+        <h1>Strategy</h1>
+        <div className="wt-empty">Log at least one weigh-in on the Weight tab to generate your first estimate.</div>
+        <button className="btn secondary" onClick={()=>setEditing(true)}>Edit profile</button>
+      </div>
+    );
+  }
+
+  const weightKg = lbsToKg(currentWeightLbs);
+  const fTDEE = formulaTDEE(profile, weightKg);
+  const adaptive = computeAdaptiveTDEE(sortedWeights, dailyCalMap);
+
+  let finalTDEE = fTDEE;
+  let confidence = 'low';
+  if(adaptive){
+    const w = Math.min(1, adaptive.spanDays/28);
+    finalTDEE = fTDEE*(1-w) + adaptive.tdee*w;
+    confidence = adaptive.spanDays>=28 ? 'high' : (adaptive.spanDays>=14 ? 'med' : 'low');
+  }
+  finalTDEE = Math.round(finalTDEE);
+
+  const RATE_OPTIONS = [0.25,0.5,0.75,1];
+  const weeklyDeltaLbs = currentWeightLbs*(ratePct/100) * (goalType==='lose'?-1: goalType==='gain'?1:0);
+  const dailyDelta = Math.round(weeklyDeltaLbs*3500/7);
+  let goalCalories = finalTDEE + dailyDelta;
+
+  const floor = profile.sex==='male' ? 1500 : 1200;
+  const bmrRaw = profile.bodyFatPct ? katchMcArdleBMR({weightKg,bodyFatPct:profile.bodyFatPct}) : mifflinBMR({sex:profile.sex,weightKg,heightCm:profile.heightCm,age:profile.age});
+  const safeFloor = Math.max(floor, Math.round(bmrRaw*0.9));
+  let capped = false;
+  if(goalType==='lose' && goalCalories < safeFloor){ goalCalories = safeFloor; capped = true; }
+  goalCalories = Math.round(goalCalories);
+
+  const macros = computeMacros(weightKg, goalCalories);
+  const confBadge = {low:{cls:'low',label:'Building'}, med:{cls:'med',label:'Developing'}, high:{cls:'high',label:'Established'}}[confidence];
+
+  const daysSinceCheckIn = checkIn ? daysSince(checkIn.date) : null;
+  const dueForCheckIn = !checkIn || daysSinceCheckIn>=7;
+  const calorieDelta = checkIn ? goalCalories - checkIn.calories : null;
+
+  const doCheckIn = ()=>{
+    onCheckIn({calories:goalCalories, ...macros, water:goals.water}, {tdee:finalTDEE});
+    setJustConfirmed(true);
+    setTimeout(()=>setJustConfirmed(false), 2500);
+  };
+
+  return (
+    <div className="screen" style={{paddingTop:20}}>
+      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+        <h1 style={{margin:'4px 0 4px'}}>Strategy</h1>
+        <button className="link-btn" onClick={()=>setEditing(true)}>Edit profile</button>
+      </div>
+
+      {dueForCheckIn ? (
+        <div className="recal-banner">
+          <div className="txt">
+            {justConfirmed ? (
+              <>Goals updated. Next check-in in 7 days.</>
+            ) : checkIn ? (
+              <><b>Weekly check-in ready.</b> Based on this week's data, your target is now <b>{goalCalories} kcal</b> ({calorieDelta>0?'+':''}{calorieDelta} vs last week).</>
+            ) : (
+              <><b>First check-in ready.</b> Confirm to set your starting targets — {goalCalories} kcal/day.</>
+            )}
+          </div>
+          {!justConfirmed && <button onClick={doCheckIn}>Confirm</button>}
+        </div>
+      ) : (
+        <div className="last-updated" style={{marginBottom:16}}>
+          Last check-in {daysSinceCheckIn===0?'today':daysSinceCheckIn+'d ago'} · targets set at {checkIn.calories} kcal · next check-in in {7-daysSinceCheckIn} day{7-daysSinceCheckIn===1?'':'s'}.
+          {' '}<button className="link-btn" onClick={doCheckIn}>Check in early</button>
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="panel-label">Estimated maintenance (TDEE) <span className={"badge "+confBadge.cls}>{confBadge.label}</span></div>
+        <div className="strategy-num">{finalTDEE} <small>kcal/day</small></div>
+        <div className="strategy-sub">
+          {adaptive
+            ? `Blending a formula estimate with ${adaptive.loggedDaysCount} logged days spanning ${Math.round(adaptive.spanDays)} days of real intake + weight trend.`
+            : `Formula-only estimate (Mifflin-St Jeor × activity). Log weight and food consistently for 1-2 weeks and this recalibrates to actual metabolism.`}
+        </div>
+        <div className="strategy-breakdown">
+          <div className="b"><div className="l">Formula est.</div><div className="v">{Math.round(fTDEE)}</div></div>
+          <div className="b"><div className="l">Adaptive est.</div><div className="v">{adaptive?Math.round(adaptive.tdee):'—'}</div></div>
+          <div className="b"><div className="l">Current wt.</div><div className="v">{round(currentWeightLbs,1)} lb</div></div>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-label">Goal</div>
+        <div className="mult-row">
+          {['lose','maintain','gain'].map(g=>(
+            <button key={g} className={"mult-btn"+(goalType===g?' active':'')} onClick={()=>setGoalType(g)}>{g[0].toUpperCase()+g.slice(1)}</button>
+          ))}
+        </div>
+        {goalType!=='maintain' && (
+          <>
+            <label style={{display:'block',fontSize:'12.5px',textTransform:'uppercase',letterSpacing:'0.08em',color:'var(--ink-faint)',fontWeight:600,margin:'12px 0 6px'}}>
+              Target rate ({goalType==='lose'?'loss':'gain'} per week)
+            </label>
+            <div className="mult-row">
+              {RATE_OPTIONS.map(r=>(
+                <button key={r} className={"mult-btn"+(ratePct===r?' active':'')} onClick={()=>setRatePct(r)}>{r}%</button>
+              ))}
+            </div>
+            <div className="cite-note">{round(Math.abs(currentWeightLbs*(ratePct/100)),1)} lb/week · for a lean, resistance-trained lifter, ISSN guidance favors the slower end (0.25–0.5%/week) to protect muscle — faster rates trade more of the loss from lean mass.</div>
+          </>
+        )}
+      </div>
+
+      <div className="panel">
+        <div className="panel-label">This week's target</div>
+        <div className="strategy-num">{goalCalories} <small>kcal</small></div>
+        {capped && <div className="cite-note" style={{color:'var(--danger)'}}>Capped at a safety floor ({safeFloor} kcal) — the rate picked would otherwise go below ~90% of BMR, risking muscle loss and metabolic slowdown.</div>}
+        <div className="macro-preview" style={{marginTop:14}}>
+          <div className="macro-chip"><div className="n" style={{color:'var(--protein)'}}>{macros.protein}g</div><div className="l">protein</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--carbs)'}}>{macros.carbs}g</div><div className="l">carbs</div></div>
+          <div className="macro-chip"><div className="n" style={{color:'var(--fat)'}}>{macros.fat}g</div><div className="l">fat</div></div>
+        </div>
+        <div className="cite-note" style={{marginTop:10}}>Protein set at 2.2 g/kg — toward the top of ISSN's 1.6–2.4 g/kg range (up to 2.3–3.1 g/kg FFM in lean, resistance-trained individuals), prioritizing muscle retention in a deficit. Fat floored at 0.7 g/kg for hormonal/testosterone support. Carbs fill the remainder to fuel training.</div>
+      </div>
+
+      <div className="hint">This is a general-population estimate, not medical advice — if there's a diagnosed metabolic condition or a coach/dietitian already directing nutrition, defer to that guidance over this tool. Targets update once per week from check-ins so training and recovery aren't disrupted by daily noise.</div>
+    </div>
+  );
+}
+
+// ---------- App ----------
+function App(){
+  const [tab,setTab] = useState('diary'); // diary | add | goals
+  const [date,setDate] = useState(todayStr());
+  const [goals,setGoalsState] = useState(DEFAULT_GOALS);
+  const [logCache,setLogCache] = useState({});
+  const [waterCache,setWaterCache] = useState({});
+  const [weightLog,setWeightLog] = useState([]);
+  const [profile,setProfile] = useState(null);
+  const [checkIn,setCheckIn] = useState(null);
+  const [recents,setRecents] = useState([]);
+  const [pendingFood,setPendingFood] = useState(null);
+  const [pendingAI,setPendingAI] = useState(null);
+  const [manualOpen,setManualOpen] = useState(false);
+  const [addMeal,setAddMeal] = useState('Breakfast');
+  const [loaded,setLoaded] = useState(false);
+
+  useEffect(()=>{
+    (async ()=>{
+      const g = await sGet('goals');
+      if(g) setGoalsState({...DEFAULT_GOALS, ...g});
+      const r = await sGet('recent-foods');
+      if(r) setRecents(r);
+      const w = await sGet('weight-log');
+      if(w) setWeightLog(w);
+      const p = await sGet('profile');
+      if(p) setProfile(p);
+      const c = await sGet('strategy-checkin');
+      if(c) setCheckIn(c);
+      setLoaded(true);
+    })();
+  },[]);
+
+  useEffect(()=>{
+    if(!loaded) return;
+    (async ()=>{
+      if(logCache[date] !== undefined) return;
+      const entries = (await sGet('log:'+date)) || [];
+      setLogCache(prev=>({...prev,[date]:entries}));
+    })();
+  },[date,loaded]);
+
+  useEffect(()=>{
+    if(!loaded) return;
+    (async ()=>{
+      if(waterCache[date] !== undefined) return;
+      const oz = (await sGet('water:'+date)) ?? 0;
+      setWaterCache(prev=>({...prev,[date]:oz}));
+    })();
+  },[date,loaded]);
+
+  useEffect(()=>{
+    if(!loaded) return;
+    (async ()=>{
+      const weekDates = Array.from({length:7}).map((_,i)=>shiftDate(date,-(6-i)));
+      const missing = weekDates.filter(d=>logCache[d]===undefined);
+      if(missing.length===0) return;
+      const loaded_ = await Promise.all(missing.map(async d=>[d, (await sGet('log:'+d))||[]]));
+      setLogCache(prev=>{
+        const next = {...prev};
+        loaded_.forEach(([d,entries])=>{ next[d]=entries; });
+        return next;
+      });
+    })();
+  },[date,loaded]);
+
+  const logWeight = useCallback(async (dateStr, lbs)=>{
+    setWeightLog(prev=>{
+      const filtered = prev.filter(w=>w.date!==dateStr);
+      const next = [...filtered, {date:dateStr, lbs}];
+      sSet('weight-log', next);
+      return next;
+    });
+  },[]);
+
+  const saveProfile = useCallback((p)=>{ setProfile(p); sSet('profile', p); },[]);
+
+  const confirmCheckIn = useCallback((newGoals, meta)=>{
+    setGoalsState(newGoals); sSet('goals', newGoals);
+    const record = {date:todayStr(), calories:newGoals.calories, protein:newGoals.protein, carbs:newGoals.carbs, fat:newGoals.fat, tdee:Math.round(meta.tdee)};
+    setCheckIn(record); sSet('strategy-checkin', record);
+  },[]);
+
+  useEffect(()=>{
+    if(!loaded || tab!=='strategy') return;
+    (async ()=>{
+      const today = todayStr();
+      const rangeDates = Array.from({length:28}).map((_,i)=>shiftDate(today,-(27-i)));
+      const missing = rangeDates.filter(d=>logCache[d]===undefined);
+      if(missing.length===0) return;
+      const loaded_ = await Promise.all(missing.map(async d=>[d, (await sGet('log:'+d))||[]]));
+      setLogCache(prev=>{
+        const next = {...prev};
+        loaded_.forEach(([d,entries])=>{ next[d]=entries; });
+        return next;
+      });
+    })();
+  },[tab,loaded]);
+
+  const dailyCalMap = useMemo(()=>{
+    const map = {};
+    Object.keys(logCache).forEach(d=>{
+      const es = logCache[d]||[];
+      if(es.length>0) map[d] = es.reduce((s,e)=>s+e.calories,0);
+    });
+    return map;
+  },[logCache]);
+
+  const setGoals = useCallback((g)=>{ setGoalsState(g); sSet('goals', g); },[]);
+
+  const entries = logCache[date] || [];
+  const dayTotals = useMemo(()=>{
+    const t = {calories:0,protein:0,carbs:0,fat:0};
+    entries.forEach(e=>{t.calories+=e.calories;t.protein+=e.protein;t.carbs+=e.carbs;t.fat+=e.fat;});
+    t.calories = round(t.calories);
+    return t;
+  },[entries]);
+
+  const weekDays = useMemo(()=>{
+    return Array.from({length:7}).map((_,i)=>{
+      const d = shiftDate(date,-(6-i));
+      const es = logCache[d] || [];
+      const t = {date:d, calories:0, protein:0, carbs:0, fat:0};
+      es.forEach(e=>{t.calories+=e.calories;t.protein+=e.protein;t.carbs+=e.carbs;t.fat+=e.fat;});
+      return t;
+    });
+  },[date,logCache]);
+
+  const addEntry = useCallback(async (entry)=>{
+    const next = [...(logCache[date]||[]), entry];
+    setLogCache(prev=>({...prev,[date]:next}));
+    await sSet('log:'+date, next);
+    setPendingFood(null); setPendingAI(null); setManualOpen(false);
+    setTab('diary');
+  },[date,logCache]);
+
+  const deleteEntry = useCallback(async (id)=>{
+    const next = (logCache[date]||[]).filter(e=>e.id!==id);
+    setLogCache(prev=>({...prev,[date]:next}));
+    await sSet('log:'+date, next);
+  },[date,logCache]);
+
+  const waterOz = waterCache[date] ?? 0;
+  const addWater = useCallback(async (oz)=>{
+    const next = Math.max(0, (waterCache[date]||0) + oz);
+    setWaterCache(prev=>({...prev,[date]:next}));
+    await sSet('water:'+date, next);
+  },[date,waterCache]);
+  const undoWater = useCallback(async ()=>{
+    const next = Math.max(0, (waterCache[date]||0) - WATER_STEP);
+    setWaterCache(prev=>({...prev,[date]:next}));
+    await sSet('water:'+date, next);
+  },[date,waterCache]);
+
+  const openAddFor = (meal)=>{ setAddMeal(meal); setTab('add'); };
+
+  const upsertRecent = useCallback(async (food)=>{
+    const key = food.barcode || (food.name+'|'+(food.brand||''));
+    const withKey = {...food, key};
+    setRecents(prev=>{
+      const filtered = prev.filter(f=>f.key!==key);
+      const next = [withKey, ...filtered].slice(0,20);
+      sSet('recent-foods', next);
+      return next;
+    });
+  },[]);
+
+  // handlePickFood: food from OFF (scan/search) -> open confirm sheet unless fast-add (+ button) requested
+  // or a direct entry object (from Quick Add inline)
+  const handlePickFood = (food, fastAdd, directEntry)=>{
+    if(directEntry){ addEntry(directEntry); return; }
+    if(!food) return;
+    if(fastAdd){
+      const mult = (food.servingGrams||100)/100;
+      addEntry({
+        id:uid(), name:food.name, brand:food.brand, meal:addMeal, grams:food.servingGrams||100,
+        barcode:food.barcode, timestamp:Date.now(),
+        calories:round(food.per100.calories*mult), protein:round(food.per100.protein*mult,1),
+        carbs:round(food.per100.carbs*mult,1), fat:round(food.per100.fat*mult,1),
+      });
+      upsertRecent(food);
+      return;
+    }
+    setPendingFood(food);
+  };
+
+  const handleAIResult = (result)=>{ setPendingAI(result); };
+
+  return (
+    <div>
+      {tab==='diary' && (
+        <Diary date={date} setDate={setDate} entries={entries} goals={goals}
+          onDelete={deleteEntry} openAddFor={openAddFor}
+          waterOz={waterOz} onAddWater={addWater} onUndoWater={undoWater}
+          weekDays={weekDays}/>
+      )}
+      {tab==='weight' && <WeightScreen weightLog={weightLog} onLogWeight={logWeight}/>}
+      {tab==='strategy' && (
+        <StrategyScreen profile={profile} onSaveProfile={saveProfile} weightLog={weightLog}
+          dailyCalMap={dailyCalMap} goals={goals} checkIn={checkIn} onCheckIn={confirmCheckIn}/>
+      )}
+      {tab==='add' && (
+        <AddFoodScreen onClose={()=>setTab('diary')} defaultMeal={addMeal} recents={recents}
+          todayTotals={dayTotals} goals={goals}
+          onPickFood={handlePickFood} onAIResult={handleAIResult}/>
+      )}
+      {tab==='goals' && <GoalsScreen goals={goals} setGoals={setGoals}/>}
+
+      {pendingFood && (
+        <ConfirmSheet food={pendingFood} defaultMeal={addMeal} onClose={()=>setPendingFood(null)}
+          onAdd={(entry, foodUsed)=>{ addEntry(entry); upsertRecent(foodUsed); }}/>
+      )}
+      {pendingAI && (
+        <AIConfirmSheet result={pendingAI} defaultMeal={addMeal} onClose={()=>setPendingAI(null)} onAdd={addEntry}/>
+      )}
+      {manualOpen && (
+        <ManualSheet defaultMeal={addMeal} onClose={()=>setManualOpen(false)} onAdd={addEntry}/>
+      )}
+
+      <div className="tabbar">
+        <button className={"tab-btn"+(tab==='diary'?' active':'')} onClick={()=>setTab('diary')}>
+          <Icon.book/><span>Diary</span>
+        </button>
+        <button className={"tab-btn"+(tab==='weight'?' active':'')} onClick={()=>setTab('weight')}>
+          <Icon.scale/><span>Weight</span>
+        </button>
+        <button className="tab-btn primary" onClick={()=>{setAddMeal('Breakfast'); setTab('add');}}>
+          <Icon.plus/>
+        </button>
+        <button className={"tab-btn"+(tab==='strategy'?' active':'')} onClick={()=>setTab('strategy')}>
+          <Icon.chart/><span>Strategy</span>
+        </button>
+        <button className={"tab-btn"+(tab==='goals'?' active':'')} onClick={()=>setTab('goals')}>
+          <Icon.target/><span>Goals</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+<script>
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('sw.js').catch(()=>{});
+    });
+  }
+</script>
+</body>
+</html>
