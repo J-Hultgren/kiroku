@@ -369,13 +369,47 @@ function computeAdaptiveTDEE(weightLogSorted, dailyCalMap){
   return {tdee, spanDays, loggedDaysCount:loggedDates.length, avgCalories, weeklyRateLbs};
 }
 
-function computeMacros(weightKg, calories, proteinPerKg=2.2, fatPerKgMin=0.7){
+const DIET_PRESETS = {
+  balanced:   {label:'Balanced',       desc:'Fat set to a healthy baseline (0.7 g/kg), carbs fill the rest.'},
+  higherCarb: {label:'Higher Carb',    desc:'Fat trimmed to the essential-fatty-acid minimum, carbs maximized — favors training performance/glycogen on heavy lifting days.'},
+  lowerCarb:  {label:'Lower Carb',     desc:'Carbs capped around 1 g/kg, fat fills the rest of the calories.'},
+  veryLowCarb:{label:'Very Low Carb',  desc:'Carbs capped around 0.5 g/kg (roughly keto-adjacent), fat fills most of the remaining calories.'},
+  noCarb:     {label:'No Carb',        desc:'Carbs held near zero (~20g, mostly from fibrous veg), fat fills nearly everything else.'},
+};
+const ABSOLUTE_FAT_FLOOR_PER_KG = 0.5; // essential fatty acid / hormonal minimum, never goes below this regardless of preset
+
+function computeMacros(weightKg, calories, dietType='balanced', proteinPerKg=2.2){
   const proteinG = Math.round(weightKg*proteinPerKg);
-  const fatFloor = weightKg*fatPerKgMin;
-  const fatFromPct = calories*0.20/9;
-  const fatG = Math.round(Math.max(fatFloor, fatFromPct));
-  const proteinCals = proteinG*4, fatCals = fatG*9;
-  const carbsG = Math.max(0, Math.round((calories - proteinCals - fatCals)/4));
+  const proteinCals = proteinG*4;
+  const remainingCals = Math.max(0, calories - proteinCals);
+  const hardFatFloorG = Math.round(weightKg*ABSOLUTE_FAT_FLOOR_PER_KG);
+
+  let carbsG, fatG;
+
+  if(dietType==='higherCarb'){
+    fatG = hardFatFloorG;
+    carbsG = Math.max(0, Math.round((remainingCals - fatG*9)/4));
+  } else if(dietType==='balanced'){
+    const fatFloor = Math.max(weightKg*0.7, calories*0.20/9);
+    fatG = Math.round(fatFloor);
+    carbsG = Math.max(0, Math.round((remainingCals - fatG*9)/4));
+  } else {
+    // carb-driven presets: lowerCarb, veryLowCarb, noCarb — target a carb gram amount, fat fills the rest
+    const carbTarget = dietType==='lowerCarb' ? weightKg*1.0
+                      : dietType==='veryLowCarb' ? weightKg*0.5
+                      : 20; // noCarb: flat ~20g floor for fiber/micronutrients
+    const carbCalsTarget = carbTarget*4;
+    const fatCalsIfTarget = remainingCals - carbCalsTarget;
+    const fatGIfTarget = Math.round(fatCalsIfTarget/9);
+    if(fatGIfTarget < hardFatFloorG){
+      // not enough calorie room for both the fat floor and this much carb — carbs give way, not fat
+      fatG = hardFatFloorG;
+      carbsG = Math.max(0, Math.round((remainingCals - fatG*9)/4));
+    } else {
+      fatG = fatGIfTarget;
+      carbsG = Math.round(carbTarget);
+    }
+  }
   return {protein:proteinG, fat:fatG, carbs:carbsG};
 }
 
@@ -973,7 +1007,8 @@ async function analyzeFoodPhoto(base64, apiKey){
 }
 
 function AIScreen({onResult}){
-  const fileRef = useRef(null);
+  const cameraRef = useRef(null);
+  const libraryRef = useRef(null);
   const [preview,setPreview] = useState(null);
   const [status,setStatus] = useState('idle'); // idle | analyzing | error
   const [err,setErr] = useState('');
@@ -995,6 +1030,7 @@ function AIScreen({onResult}){
       setStatus('error');
       setErr(`Could not analyze that photo (${e.message || 'unknown error'}) — try again or add it manually.`);
     }
+    e.target.value = ''; // allow re-selecting the same file next time
   };
 
   if(apiKey===undefined){
@@ -1017,18 +1053,31 @@ function AIScreen({onResult}){
   return (
     <div className="screen" style={{paddingTop:2}}>
       {preview && <div className="ai-preview"><img src={preview}/></div>}
-      <div className="ai-drop" onClick={()=>fileRef.current && fileRef.current.click()}>
-        {status==='analyzing' ? (
+
+      {status==='analyzing' ? (
+        <div className="ai-drop" style={{cursor:'default'}}>
           <div className="t1"><span className="spinner"/>Analyzing photo…</div>
-        ) : (
-          <>
+        </div>
+      ) : (
+        <>
+          <div className="ai-drop" style={{cursor:'default',paddingBottom:20}}>
             <Icon.sparkle style={{margin:'0 auto 10px',display:'block'}}/>
             <div className="t1">Snap or upload a food photo</div>
             <div className="t2">AI estimates calories & macros from the image</div>
-          </>
-        )}
-      </div>
-      <input ref={fileRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFile}/>
+          </div>
+          <div className="field-row" style={{marginTop:12}}>
+            <button className="btn secondary" style={{marginTop:0,flex:1}} onClick={()=>cameraRef.current && cameraRef.current.click()}>
+              <Icon.camera style={{width:14,height:14,verticalAlign:-2,marginRight:6}}/>Take photo
+            </button>
+            <button className="btn secondary" style={{marginTop:0,flex:1}} onClick={()=>libraryRef.current && libraryRef.current.click()}>
+              <Icon.upload style={{width:14,height:14,verticalAlign:-2,marginRight:6}}/>Choose photo
+            </button>
+          </div>
+        </>
+      )}
+
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={handleFile}/>
+      <input ref={libraryRef} type="file" accept="image/*" style={{display:'none'}} onChange={handleFile}/>
       {err && <div className="error-box">{err}</div>}
       <div className="hint">Estimates are approximate — best for home-cooked or mixed meals without a barcode. Uses your own Gemini API key (set in Goals → AI Photo Setup); the key is stored only in this browser.</div>
     </div>
@@ -1367,11 +1416,10 @@ function StrategyProfileForm({profile, onSave}){
   );
 }
 
-function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, checkIn, onCheckIn}){
+function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, checkIn, onCheckIn, stratSettings, onUpdateStratSettings}){
   const [editing,setEditing] = useState(!profile);
-  const [goalType,setGoalType] = useState('lose');
-  const [ratePct,setRatePct] = useState(0.5);
   const [justConfirmed,setJustConfirmed] = useState(false);
+  const {goalType, ratePct, dietType, proteinPerLb} = stratSettings;
 
   const sortedWeights = useMemo(()=>[...weightLog].sort((a,b)=>a.date<b.date?-1:(a.date>b.date?1:0)), [weightLog]);
   const trended = useMemo(()=>computeTrend(sortedWeights), [sortedWeights]);
@@ -1422,7 +1470,8 @@ function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, 
   if(goalType==='lose' && goalCalories < safeFloor){ goalCalories = safeFloor; capped = true; }
   goalCalories = Math.round(goalCalories);
 
-  const macros = computeMacros(weightKg, goalCalories);
+  const proteinPerKg = proteinPerLb * 2.2046226;
+  const macros = computeMacros(weightKg, goalCalories, dietType, proteinPerKg);
   const confBadge = {low:{cls:'low',label:'Building'}, med:{cls:'med',label:'Developing'}, high:{cls:'high',label:'Established'}}[confidence];
 
   const daysSinceCheckIn = checkIn ? daysSince(checkIn.date) : null;
@@ -1481,7 +1530,7 @@ function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, 
         <div className="panel-label">Goal</div>
         <div className="mult-row">
           {['lose','maintain','gain'].map(g=>(
-            <button key={g} className={"mult-btn"+(goalType===g?' active':'')} onClick={()=>setGoalType(g)}>{g[0].toUpperCase()+g.slice(1)}</button>
+            <button key={g} className={"mult-btn"+(goalType===g?' active':'')} onClick={()=>onUpdateStratSettings({goalType:g})}>{g[0].toUpperCase()+g.slice(1)}</button>
           ))}
         </div>
         {goalType!=='maintain' && (
@@ -1491,11 +1540,49 @@ function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, 
             </label>
             <div className="mult-row">
               {RATE_OPTIONS.map(r=>(
-                <button key={r} className={"mult-btn"+(ratePct===r?' active':'')} onClick={()=>setRatePct(r)}>{r}%</button>
+                <button key={r} className={"mult-btn"+(ratePct===r?' active':'')} onClick={()=>onUpdateStratSettings({ratePct:r})}>{r}%</button>
               ))}
             </div>
             <div className="cite-note">{round(Math.abs(currentWeightLbs*(ratePct/100)),1)} lb/week · for a lean, resistance-trained lifter, ISSN guidance favors the slower end (0.25–0.5%/week) to protect muscle — faster rates trade more of the loss from lean mass.</div>
           </>
+        )}
+      </div>
+
+      <div className="panel">
+        <div className="panel-label">Protein target</div>
+        <div className="mult-row">
+          {[0.7,0.8,1.0,1.2].map(p=>(
+            <button key={p} className={"mult-btn"+(proteinPerLb===p?' active':'')} onClick={()=>onUpdateStratSettings({proteinPerLb:p})}>{p}g/lb</button>
+          ))}
+        </div>
+        <div className="field-row" style={{marginTop:10,alignItems:'flex-end'}}>
+          <div className="field">
+            <label>Custom (g/lb bodyweight)</label>
+            <input type="number" step="0.05" min="0.5" max="1.6" value={proteinPerLb}
+              onChange={e=>{
+                const v = Number(e.target.value);
+                if(!isNaN(v)) onUpdateStratSettings({proteinPerLb: v});
+              }}/>
+          </div>
+        </div>
+        <div className="cite-note" style={{marginTop:10}}>
+          {round(proteinPerLb*currentWeightLbs)}g/day at current weight. ISSN puts the general range at 0.7–1.1 g/lb (1.6–2.4 g/kg), with up to ~1.4 g/lb (2.3–3.1 g/kg FFM) potentially useful for lean, resistance-trained lifters to maximize muscle retention in a deficit — going meaningfully higher hasn't shown added benefit and just crowds out carbs/fat.
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-label">Macro style</div>
+        <div className="mult-row" style={{flexWrap:'wrap',rowGap:8}}>
+          {Object.keys(DIET_PRESETS).map(key=>(
+            <button key={key} className={"mult-btn"+(dietType===key?' active':'')} style={{flex:'1 1 30%'}}
+              onClick={()=>onUpdateStratSettings({dietType:key})}>{DIET_PRESETS[key].label}</button>
+          ))}
+        </div>
+        <div className="cite-note">{DIET_PRESETS[dietType].desc}</div>
+        {(dietType==='veryLowCarb' || dietType==='noCarb') && (
+          <div className="cite-note" style={{marginTop:6,color:'var(--danger)'}}>
+            Worth knowing for a strength athlete: muscle glycogen fuels high-intensity/high-volume lifting. Research on keto-style diets shows maximal strength holds up reasonably well short-term, but volume and rep endurance can suffer until fully adapted (2-4+ weeks) — this trade-off is worth weighing against training phase.
+          </div>
         )}
       </div>
 
@@ -1508,7 +1595,7 @@ function StrategyScreen({profile, onSaveProfile, weightLog, dailyCalMap, goals, 
           <div className="macro-chip"><div className="n" style={{color:'var(--carbs)'}}>{macros.carbs}g</div><div className="l">carbs</div></div>
           <div className="macro-chip"><div className="n" style={{color:'var(--fat)'}}>{macros.fat}g</div><div className="l">fat</div></div>
         </div>
-        <div className="cite-note" style={{marginTop:10}}>Protein set at 2.2 g/kg — toward the top of ISSN's 1.6–2.4 g/kg range (up to 2.3–3.1 g/kg FFM in lean, resistance-trained individuals), prioritizing muscle retention in a deficit. Fat floored at 0.7 g/kg for hormonal/testosterone support. Carbs fill the remainder to fuel training.</div>
+        <div className="cite-note" style={{marginTop:10}}>Protein set per the target above and never traded away for the macro style below. Fat never drops below 0.5 g/kg (essential fatty acid / hormonal floor) no matter which style is picked.</div>
       </div>
 
       <div className="hint">This is a general-population estimate, not medical advice — if there's a diagnosed metabolic condition or a coach/dietitian already directing nutrition, defer to that guidance over this tool. Targets update once per week from check-ins so training and recovery aren't disrupted by daily noise.</div>
@@ -1526,6 +1613,7 @@ function App(){
   const [weightLog,setWeightLog] = useState([]);
   const [profile,setProfile] = useState(null);
   const [checkIn,setCheckIn] = useState(null);
+  const [stratSettings,setStratSettings] = useState({goalType:'lose', ratePct:0.5, dietType:'balanced', proteinPerLb:1.0});
   const [recents,setRecents] = useState([]);
   const [pendingFood,setPendingFood] = useState(null);
   const [pendingAI,setPendingAI] = useState(null);
@@ -1545,6 +1633,8 @@ function App(){
       if(p) setProfile(p);
       const c = await sGet('strategy-checkin');
       if(c) setCheckIn(c);
+      const ss = await sGet('strategy-settings');
+      if(ss) setStratSettings(prev=>({...prev, ...ss}));
       setLoaded(true);
     })();
   },[]);
@@ -1592,6 +1682,14 @@ function App(){
   },[]);
 
   const saveProfile = useCallback((p)=>{ setProfile(p); sSet('profile', p); },[]);
+
+  const updateStratSettings = useCallback((patch)=>{
+    setStratSettings(prev=>{
+      const next = {...prev, ...patch};
+      sSet('strategy-settings', next);
+      return next;
+    });
+  },[]);
 
   const confirmCheckIn = useCallback((newGoals, meta)=>{
     setGoalsState(newGoals); sSet('goals', newGoals);
@@ -1715,6 +1813,7 @@ function App(){
       {tab==='weight' && <WeightScreen weightLog={weightLog} onLogWeight={logWeight}/>}
       {tab==='strategy' && (
         <StrategyScreen profile={profile} onSaveProfile={saveProfile} weightLog={weightLog}
+          stratSettings={stratSettings} onUpdateStratSettings={updateStratSettings}
           dailyCalMap={dailyCalMap} goals={goals} checkIn={checkIn} onCheckIn={confirmCheckIn}/>
       )}
       {tab==='add' && (
