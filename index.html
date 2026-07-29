@@ -944,26 +944,31 @@ async function fileToBase64(file){
   });
 }
 
-async function analyzeFoodPhoto(base64){
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+async function analyzeFoodPhoto(base64, apiKey){
+  const model = 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const response = await fetch(url, {
     method:'POST',
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify({
-      model:'claude-sonnet-4-6',
-      max_tokens:1000,
-      messages:[{
-        role:'user',
-        content:[
-          {type:'image', source:{type:'base64', media_type:'image/jpeg', data:base64}},
-          {type:'text', text:'Identify the food/meal in this photo and estimate its nutrition for the portion shown. Respond with ONLY raw JSON, no markdown fences, no preamble, in exactly this shape: {"name":"string","servingDescription":"short string describing the estimated portion, e.g. 1 bowl (~350g)","calories":number,"protein":number,"carbs":number,"fat":number}. All macro numbers are grams for the whole portion shown. Give your best single estimate even if uncertain.'}
+      contents:[{
+        parts:[
+          {text:'Identify the food/meal in this photo and estimate its nutrition for the portion shown. Respond with ONLY raw JSON, no markdown fences, no preamble, in exactly this shape: {"name":"string","servingDescription":"short string describing the estimated portion, e.g. 1 bowl (~350g)","calories":number,"protein":number,"carbs":number,"fat":number}. All macro numbers are grams for the whole portion shown. Give your best single estimate even if uncertain.'},
+          {inline_data:{mime_type:'image/jpeg', data:base64}}
         ]
       }]
     })
   });
+  if(!response.ok){
+    const errBody = await response.json().catch(()=>({}));
+    const msg = errBody?.error?.message || `HTTP ${response.status}`;
+    throw new Error(msg);
+  }
   const data = await response.json();
-  const textBlock = (data.content||[]).find(b=>b.type==='text');
-  if(!textBlock) throw new Error('No response');
-  const clean = textBlock.text.replace(/```json|```/g,'').trim();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const textPart = parts.find(p=>typeof p.text === 'string');
+  if(!textPart) throw new Error('No response text from Gemini');
+  const clean = textPart.text.replace(/```json|```/g,'').trim();
   return JSON.parse(clean);
 }
 
@@ -972,6 +977,9 @@ function AIScreen({onResult}){
   const [preview,setPreview] = useState(null);
   const [status,setStatus] = useState('idle'); // idle | analyzing | error
   const [err,setErr] = useState('');
+  const [apiKey,setApiKey] = useState(undefined); // undefined = still loading
+
+  useEffect(()=>{ (async ()=>{ setApiKey((await sGet('gemini-api-key')) || null); })(); },[]);
 
   const handleFile = async (e)=>{
     const file = e.target.files && e.target.files[0];
@@ -980,13 +988,31 @@ function AIScreen({onResult}){
     try{
       const {dataUrl, base64} = await fileToBase64(file);
       setPreview(dataUrl);
-      const result = await analyzeFoodPhoto(base64);
+      const result = await analyzeFoodPhoto(base64, apiKey);
       setStatus('idle');
       onResult(result);
     }catch(e){
-      setStatus('error'); setErr('Could not analyze that photo — try again or add it manually.');
+      setStatus('error');
+      setErr(`Could not analyze that photo (${e.message || 'unknown error'}) — try again or add it manually.`);
     }
   };
+
+  if(apiKey===undefined){
+    return <div className="screen" style={{paddingTop:2}}><div className="loading">Loading…</div></div>;
+  }
+
+  if(!apiKey){
+    return (
+      <div className="screen" style={{paddingTop:2}}>
+        <div className="ai-drop" style={{cursor:'default'}}>
+          <Icon.sparkle style={{margin:'0 auto 10px',display:'block'}}/>
+          <div className="t1">AI photo needs a Gemini API key</div>
+          <div className="t2">Add a free key under Goals → AI Photo Setup, then come back here.</div>
+        </div>
+        <div className="hint">Google AI Studio gives free API keys with a daily quota — no credit card needed for personal use.</div>
+      </div>
+    );
+  }
 
   return (
     <div className="screen" style={{paddingTop:2}}>
@@ -1004,7 +1030,7 @@ function AIScreen({onResult}){
       </div>
       <input ref={fileRef} type="file" accept="image/*" capture="environment" style={{display:'none'}} onChange={handleFile}/>
       {err && <div className="error-box">{err}</div>}
-      <div className="hint">Estimates are approximate — best for home-cooked or mixed meals without a barcode. This feature calls Anthropic's API and only works while this app is open inside a Claude artifact.</div>
+      <div className="hint">Estimates are approximate — best for home-cooked or mixed meals without a barcode. Uses your own Gemini API key (set in Goals → AI Photo Setup); the key is stored only in this browser.</div>
     </div>
   );
 }
@@ -1073,8 +1099,17 @@ function GoalsScreen({goals, setGoals}){
   const [local,setLocal]=useState(goals);
   const fileRef = useRef(null);
   const [msg,setMsg] = useState('');
+  const [geminiKey,setGeminiKey] = useState('');
+  const [keyMsg,setKeyMsg] = useState('');
   useEffect(()=>setLocal(goals),[goals]);
+  useEffect(()=>{ (async ()=>{ setGeminiKey((await sGet('gemini-api-key')) || ''); })(); },[]);
   const save = (key,val)=>{ const next = {...local,[key]:val}; setLocal(next); setGoals(next); };
+
+  const saveGeminiKey = async ()=>{
+    await sSet('gemini-api-key', geminiKey.trim());
+    setKeyMsg(geminiKey.trim() ? 'Saved.' : 'Cleared.');
+    setTimeout(()=>setKeyMsg(''), 2500);
+  };
 
   const exportBackup = ()=>{
     const dump = {};
@@ -1121,6 +1156,22 @@ function GoalsScreen({goals, setGoals}){
       <div className="goal-row" style={{borderBottom:'none'}}><label><span className="dot" style={{background:'var(--water)'}}/>Water (oz)</label>
         <input type="number" value={local.water||0} onChange={e=>save('water', Number(e.target.value)||0)}/></div>
       <div className="hint">Targets save automatically and apply to every day's ring on the diary tab.</div>
+
+      <div className="panel" style={{marginTop:24}}>
+        <div className="panel-label">AI photo setup</div>
+        <div className="strategy-sub" style={{marginTop:0,marginBottom:14}}>
+          The AI tab (Add → AI) uses Google's Gemini to estimate calories/macros from a food photo. Get a free key at <span style={{color:'var(--ink)'}}>aistudio.google.com/apikey</span>, then paste it below.
+        </div>
+        <div className="field" style={{marginBottom:10}}>
+          <label>Gemini API key</label>
+          <input type="password" style={{fontFamily:'var(--font-mono)'}} value={geminiKey} placeholder="AIza…" onChange={e=>setGeminiKey(e.target.value)}/>
+        </div>
+        <button className="btn" onClick={saveGeminiKey}>Save key</button>
+        {keyMsg && <div className="cite-note" style={{marginTop:8}}>{keyMsg}</div>}
+        <div className="cite-note" style={{marginTop:10}}>
+          Stored only in this browser's local storage — never sent anywhere except directly to Google's API. Since this is a public site, anyone who inspects it could technically see the key in requests; in Google Cloud Console you can restrict the key to only work from your app's exact URL (Application restrictions → Websites) for extra safety.
+        </div>
+      </div>
 
       <div className="panel" style={{marginTop:24}}>
         <div className="panel-label">Data & backup</div>
