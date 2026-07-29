@@ -406,11 +406,26 @@ async function offGetByBarcode(code){
   return normalizeOFF(data.product);
 }
 async function offSearch(query){
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`;
-  const res = await fetch(url);
-  if(!res.ok) throw new Error('Network error');
-  const data = await res.json();
-  return (data.products||[]).filter(p=>p.product_name && p.nutriments).map(normalizeOFF);
+  // Primary: Search-a-licious — OFF's current full-text search service (cgi/search.pl was deprecated
+  // and now returns intermittent 5xx errors as of 2026).
+  try{
+    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&langs=en&page_size=20&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`;
+    const res = await fetch(url);
+    if(res.ok){
+      const data = await res.json();
+      const hits = data.hits || data.products || [];
+      const parsed = hits.filter(p=>p && p.product_name && p.nutriments).map(normalizeOFF);
+      if(parsed.length>0) return parsed;
+      if(Array.isArray(hits)) return []; // legit zero results, no need to fall back
+    }
+  }catch(e){ /* fall through to legacy endpoint below */ }
+
+  // Fallback: legacy endpoint, in case it's back up or search-a-licious is having issues.
+  const legacyUrl = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=20&fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`;
+  const res2 = await fetch(legacyUrl);
+  if(!res2.ok) throw new Error('Network error');
+  const data2 = await res2.json();
+  return (data2.products||[]).filter(p=>p.product_name && p.nutriments).map(normalizeOFF);
 }
 function normalizeOFF(p){
   const n = p.nutriments || {};
@@ -788,7 +803,7 @@ function SearchScreen({onPick, recents}){
       try{
         const r = await offSearch(q.trim());
         setResults(r);
-      }catch(e){ setErr('Search failed — check connection.'); }
+      }catch(e){ setErr('Search is temporarily unavailable (Open Food Facts may be down) — try again in a moment, or use Scan/AI/Quick Add instead.'); }
       finally{ setLoading(false); }
     }, 450);
     return ()=>clearTimeout(timerRef.current);
@@ -831,7 +846,7 @@ function SearchScreen({onPick, recents}){
       {loading && <div className="loading">Searching Open Food Facts…</div>}
       {err && <div className="error-box">{err}</div>}
       {!loading && q.trim().length>=2 && results.length===0 && !err && (
-        <div className="hint">No matches found. Try a simpler search term, or add it as a custom food.</div>
+        <div className="hint">No matches found. Open Food Facts mainly covers packaged/barcoded products, not restaurant meals — for things like fast food or homemade dishes, try the AI photo tab or add it as a custom food instead.</div>
       )}
       {results.map((f,i)=>(
         <div className="result-card" key={f.barcode+i} onClick={()=>onPick(f)}>
